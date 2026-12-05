@@ -1,16 +1,40 @@
+import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
+import { personalBest, rankFor, useLeaderboardStore } from '../features/leaderboard/store.js'
 import Button from '../ui/Button.jsx'
 import Panel from '../ui/Panel.jsx'
 import ProductLogo from '../ui/ProductLogo.jsx'
 
 /*
- * TODO: unos nadimka + submitScore, lični rekord, plasman, animacija novog rekorda,
- * prikaz result.summary (npr. spisak pogođenih prečica). Selektori su u features/leaderboard/store.js.
+ * Unos nadimka i slanje rezultata na listu ove igre, lični rekord i plasman.
+ * TODO: prikaz result.summary (npr. spisak pogođenih prečica).
  */
 export default function ResultsScreen({ product, game, result }) {
   const startGame = useAppStore((s) => s.startGame)
   const goToMenu = useAppStore((s) => s.goToMenu)
   const openLeaderboard = useAppStore((s) => s.openLeaderboard)
+
+  const savedNickname = useLeaderboardStore((s) => s.nickname)
+  const submitScore = useLeaderboardStore((s) => s.submitScore)
+  const [name, setName] = useState(savedNickname)
+  // Stanje liste pre slanja: odatle se računaju plasman i lični rekord.
+  const [before] = useState(() => useLeaderboardStore.getState().entries)
+  const [saved, setSaved] = useState(null) // { nickname, rank, isRecord }
+
+  const gameId = result.gameId ?? game.id
+  const trimmed = name.trim()
+
+  const onSubmit = (e) => {
+    e.preventDefault()
+    if (!trimmed || saved) return
+    const previousBest = personalBest(before, gameId, trimmed)
+    submitScore(gameId, trimmed, result.score)
+    setSaved({
+      nickname: trimmed,
+      rank: rankFor(before, gameId, result.score),
+      isRecord: result.score > previousBest,
+    })
+  }
 
   return (
     <div className="grid h-full animate-screen-in place-items-center p-8">
@@ -24,6 +48,27 @@ export default function ResultsScreen({ product, game, result }) {
           <p className="text-xs tracking-[0.25em] text-fg-muted uppercase">Rezultat</p>
           <p className="text-accent-gradient font-mono text-8xl font-bold tabular-nums">{result.score}</p>
         </div>
+
+        {saved ? (
+          <p className="text-sm text-fg-muted">
+            {saved.isRecord && <span className="font-semibold text-accent">Novi lični rekord! </span>}
+            {saved.nickname} je #{saved.rank} u igri {game.title}.
+          </p>
+        ) : (
+          <form onSubmit={onSubmit} className="flex w-full gap-3">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={16}
+              placeholder="Nadimak"
+              aria-label="Nadimak"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-ink/50 px-4 py-2 text-sm outline-none transition duration-200 ease-out-soft focus:border-accent"
+            />
+            <Button type="submit" disabled={!trimmed}>
+              Sačuvaj
+            </Button>
+          </form>
+        )}
 
         <div className="w-full rounded-2xl border border-line bg-ink/50 p-5 text-left">
           <h2 className="mb-1 text-sm font-semibold text-accent">Šta si naučio</h2>

@@ -13,7 +13,7 @@ import { SHORTCUTS } from './shortcuts.js'
 
 const DOUBLE_SHIFT_GAP = 400 // ms između dva Shift-a
 const PRESSED_VISIBLE = 900 // ms koliko se prikazuje poslednji pritisak
-const KEYMAP_STORAGE_KEY = 'jetbet.shortcut-hero.keymap'
+const KEYMAP_STORAGE_KEY = 'jetbrains.shortcut-hero.keymap'
 
 function loadKeymap() {
   try {

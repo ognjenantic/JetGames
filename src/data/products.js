@@ -1,5 +1,5 @@
 /*
- * Jedini izvor istine za pet proizvoda: tekstovi za banner, paleta i veza ka mini igri.
+ * Jedini izvor istine za proizvode: tekstovi za banner, paleta i veza ka mini igri.
  *
  * `colors` su preuzete iz gradijenata zvaničnih logotipa (src/assets/logos/*.svg).
  *
@@ -65,6 +65,17 @@ export const PRODUCTS = [
     fact: 'TODO: zanimljiv podatak o Air-u.',
     tip: 'TODO: savet za karticu „Šta si naučio“.',
     colors: { accent: '#00dfe3', from: '#00dfe3', via: '#a8e5e7', to: '#1e6296' },
+  },
+  {
+    id: 'datagrip',
+    name: 'DataGrip',
+    short: 'DG',
+    gameId: 'query-racer',
+    description: 'IDE za baze podataka i SQL: pametno dopunjavanje upita, rad sa šemom i sa više baza odjednom.',
+    fact: 'TODO: zanimljiv podatak o DataGrip-u.',
+    tip: 'TODO: savet za karticu „Šta si naučio“.',
+    // Akcenat je roze iz logotipa, da se DataGrip ne bi mešao sa CLion-ovom zelenom.
+    colors: { accent: '#ff43f2', from: '#00d980', via: '#7256ff', to: '#ff43f2' },
   },
 ].map((product) => ({ ...product, logo: logo(product.id) }))
 

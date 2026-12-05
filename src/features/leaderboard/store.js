@@ -24,7 +24,7 @@ export const useLeaderboardStore = create(
           return { nickname, entries: { ...state.entries, [gameId]: list } }
         }),
     }),
-    { name: 'jetbet-leaderboard', version: 1 },
+    { name: 'jetbrains-leaderboard', version: 1 },
   ),
 )
 

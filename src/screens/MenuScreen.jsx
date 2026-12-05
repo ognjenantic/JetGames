@@ -4,7 +4,8 @@ import SlotReel from '../features/slot/SlotReel.jsx'
 import Button from '../ui/Button.jsx'
 import Kbd from '../ui/Kbd.jsx'
 
-// Zvanični JetBrains logo: src/assets/logos/jetbrains.svg. Dok fajla nema, prikazuje se samo naziv igre.
+// Zvanični JetBrains logo (svetla varijanta za tamnu pozadinu): src/assets/logos/jetbrains.svg.
+// Kada fajl postoji, logo zamenjuje tekstualni naslov; dok ga nema, prikazuje se tekst.
 const jetbrainsLogo =
   import.meta.glob('../assets/logos/jetbrains.svg', {
     eager: true,
@@ -22,10 +23,20 @@ export default function MenuScreen() {
       {import.meta.env.DEV && <QuickMenu />}
 
       <header className="flex flex-col items-center gap-3 text-center">
-        {jetbrainsLogo && <img src={jetbrainsLogo} alt="JetBrains" className="h-12" />}
-        <h1 className="text-5xl font-bold tracking-tight">
-          Jet<span className="text-accent-gradient">Bet</span>
-        </h1>
+        {jetbrainsLogo ? (
+          <h1>
+            <img
+              src={jetbrainsLogo}
+              alt="JetBrains"
+              className="h-16 w-auto select-none"
+              draggable={false}
+            />
+          </h1>
+        ) : (
+          <h1 className="text-5xl font-bold tracking-tight">
+            Jet<span className="text-accent-gradient">Brains</span>
+          </h1>
+        )}
         <p className="text-sm tracking-[0.3em] text-fg-muted uppercase">Zavrti. Izvuci. Igraj.</p>
       </header>
 

@@ -25,8 +25,12 @@ export const GAMES = {
   'garbage-collector': {
     id: 'garbage-collector',
     title: 'Garbage Collector',
-    rules: 'Hvataj sive (unused) promenljive, a izbegavaj one koje se još koriste.',
-    controls: [{ keys: ['←', '→'], label: 'Pomeranje kolektora' }],
+    rules:
+      'Space Invaders na heap-u: očisti formaciju objekata pre nego što stigne do crvene linije (OutOfMemoryError). Izbegavaj izuzetke koji padaju, a obori System.gc() tanjir za dupli hitac.',
+    controls: [
+      { keys: ['←', '→'], label: 'Pomeranje kolektora' },
+      { keys: ['Space'], label: 'Pucanje (drži za rafal)' },
+    ],
     Component: lazy(() => import('./garbage-collector/index.jsx')),
   },
   'python-snake': {
@@ -55,6 +59,17 @@ export const GAMES = {
     rules: 'Skupi sve zadatke u lavirintu i ne daj agentima da te uhvate.',
     controls: [{ keys: ['←', '↑', '↓', '→'], label: 'Kretanje kursora' }],
     Component: lazy(() => import('./agent-chase/index.jsx')),
+  },
+  'query-racer': {
+    id: 'query-racer',
+    title: 'Query Racer',
+    rules: 'Kucaj SQL upite znak po znak, tačno kako piše. Novi red je Enter (uvlačenje dodaje editor), a gotov upit izvrši sa Ctrl+Enter. Greška ne pomera kursor i prekida combo.',
+    controls: [
+      { keys: ['A', '…', 'Z'], label: 'Kucanje upita' },
+      { keys: ['Enter'], label: 'Novi red' },
+      { keys: ['Ctrl', 'Enter'], label: 'Izvrši upit (⌘+Enter na macOS-u)' },
+    ],
+    Component: lazy(() => import('./query-racer/index.jsx')),
   },
 }
 
