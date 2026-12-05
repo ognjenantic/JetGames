@@ -55,7 +55,7 @@ Default export foldera igre je komponenta `Game({ session, product })`.
 
 - Sve mora da izgleda kao JetBrains proizvod: tamna pozadina, zaobljeni paneli, tanke ivice, blagi glow u boji proizvoda, puno praznog prostora.
 - Boje i logotipi se preuzimaju sa zvaničnih JetBrains brand resursa, ne pogađaju se.
-- AI agenti u igri Agent Chase (Codex, Gemini, GitHub Copilot, Claude, Junie) prikazuju se stilizovano, bojom i imenom, bez zvaničnih logotipa drugih kompanija.
+- AI agenti u igri Agent Chase (Codex, Gemini, GitHub Copilot, Claude, Junie) prikazuju se sa logotipima iz `src/assets/agents/` (po izričitom zahtevu korisnika; logotipi su vlasništvo njihovih kompanija).
 - Shortcut Hero: ne koristiti prečice koje browser ne dozvoljava da se presretnu (Ctrl+W, Ctrl+T, Ctrl+N).
 - Slike i fontove ne preuzimati samostalno: navesti koji fajlovi trebaju i gde idu, korisnik ih dodaje.
 
