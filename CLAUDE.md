@@ -74,7 +74,7 @@ Urađeno:
 - Python Snake (PyCharm): canvas tabla 24x14, zmija u bojama Python logotipa (plava glava i prednja polovina, žuta zadnja, ljuspice, bele oči, jezik), glatka interpolacija između koraka. Paketi su stilizovane kutije u boji paketa sa kratkom oznakom (`np`, `pd`, `dj`...), bez zvaničnih logotipa (`packages.js`). Pojedeni paket ide u `requirements.txt` panel desno (+100, combo množilac do x3 na svakih 5). Konflikt verzija (npr. `numpy<2`) se pojavljuje tek za već instaliran paket: crvena kutija, −50, zmija se skraćuje za 2, posle 7–10 s se seli. Zid ili rep: `end('failed')` posle kratkog prikaza sudara. Strelice ili WASD; brzina raste sa vremenom i dužinom. Logika u `engine.js`, crtanje u `render.js`. Summary: `packages`, `conflicts`, `conflictLog`, `maxCombo`, `maxLength`, `length`, `death`, `requirements`, `learned` (`ime==verzija`).
 
 Placeholderi (rade, ali nisu prava implementacija):
-- Preostale tri igre: `GamePlaceholder` sa dugmadima „+100“ i „Završi“.
+- Web Stack Memory (WebStorm): `GamePlaceholder` sa dugmadima „+100“ i „Završi“.
 - `BannerScreen`, `ResultsScreen`, `LeaderboardScreen`: osnovni raspored, bez završnog dizajna. Nedostaju unos nadimka, slanje rezultata, prikaz `result.summary` (npr. naučene prečice iz Shortcut Hero-a), lični rekord, plasman, animacija novog rekorda i tabovi po igrama.
 
 Čeka se od korisnika:
