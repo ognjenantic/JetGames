@@ -80,3 +80,17 @@ export function RetryIcon(props) {
     </svg>
   )
 }
+
+/**
+ * Pikselizovano srce (health point) 7x6: izgubljen život u oznaci „−1“ i životi u igrama.
+ * HEART_PATH je u jedinicama piksela, pa ga canvas crta preko Path2D i scale.
+ */
+export const HEART_PATH = 'M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z'
+
+export function HeartIcon(props) {
+  return (
+    <svg viewBox="0 0 7 6" shapeRendering="crispEdges" aria-hidden="true" {...props}>
+      <path d={HEART_PATH} fill="currentColor" />
+    </svg>
+  )
+}

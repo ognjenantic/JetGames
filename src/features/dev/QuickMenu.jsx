@@ -1,6 +1,5 @@
 import { useAppStore } from '../../app/store.js'
 import { PRODUCTS } from '../../data/products.js'
-import { getGame } from '../../games/registry.js'
 import ProductLogo from '../../ui/ProductLogo.jsx'
 
 /*
@@ -23,10 +22,7 @@ export default function QuickMenu() {
           className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-100 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ProductLogo product={product} size={28} />
-          <span className="flex flex-col">
-            <span className="text-[13px] font-semibold">{product.name}</span>
-            <span className="font-mono text-xs text-fg-muted">{getGame(product.gameId)?.title}</span>
-          </span>
+          <span className="text-[13px] font-semibold">{product.name}</span>
         </button>
       ))}
     </nav>

@@ -22,19 +22,20 @@ import { lazy } from 'react'
  *   (statistika + „Šta si naučio“); summary može biti null ako partija nije imala događaja.
  */
 export const GAMES = {
-  'shortcut-hero': {
-    id: 'shortcut-hero',
-    title: 'Shortcut Hero',
+  'malloc-tower': {
+    id: 'malloc-tower',
     rules:
-      'Pritisni tačnu prečicu kada taster stigne do svetleće linije (tada zasvetli zeleno). Malo ranije se prašta, a pogrešna prečica prekida combo.',
-    controls: [{ keys: ['Ctrl', 'Alt', 'Shift', '…'], label: 'Prečice sa tastera na stazi' }],
-    scoring: { comboLabel: 'Streak', steps: 8, popup: 'grade-great' },
-    Component: lazy(() => import('./shortcut-hero/index.jsx')),
-    Summary: lazy(() => import('./shortcut-hero/Summary.jsx')),
+      'Slaži memorijske blokove na heap. Spusti blok tačno iznad prethodnog: višak koji visi se odseca kao greška alokacije (overflow, fragmentacija), a blok koji promaši toranj je Segmentation fault.',
+    controls: [
+      { keys: ['Space'], label: 'Spusti blok (ili klik na tablu)' },
+      { keys: ['Enter'], label: 'Takođe spušta blok' },
+    ],
+    scoring: { comboLabel: 'Aligned', steps: 3, popup: 'alloc' },
+    Component: lazy(() => import('./malloc-tower/index.jsx')),
+    Summary: lazy(() => import('./malloc-tower/Summary.jsx')),
   },
   'garbage-collector': {
     id: 'garbage-collector',
-    title: 'Garbage Collector',
     rules:
       'Space Invaders na heap-u: očisti formaciju objekata pre nego što stigne do crvene linije (OutOfMemoryError). Izbegavaj izuzetke koji padaju, a obori System.gc() tanjir za dupli hitac.',
     controls: [
@@ -47,7 +48,6 @@ export const GAMES = {
   },
   'python-snake': {
     id: 'python-snake',
-    title: 'Python Snake',
     rules: 'Jedi pakete i puni requirements.txt, ali izbegavaj crvene konflikte verzija. Ne udaraj u zid ni u svoj rep.',
     controls: [
       { keys: ['←', '↑', '↓', '→'], label: 'Kretanje zmije' },
@@ -59,7 +59,6 @@ export const GAMES = {
   },
   'web-stack-memory': {
     id: 'web-stack-memory',
-    title: 'Web Stack Memory',
     rules: 'Spoji svaku web tehnologiju sa isečkom koda iz njenog fajla. Na početku runde kartice se kratko otvore, zapamti ih.',
     controls: [
       { keys: ['Klik'], label: 'Otvori karticu' },
@@ -71,7 +70,6 @@ export const GAMES = {
   },
   'agent-chase': {
     id: 'agent-chase',
-    title: 'Agent Chase',
     rules: 'Skupi sve zadatke u lavirintu i ne daj agentima da te uhvate. Veliki token u uglu je 429 Rate limit: agenti nekoliko sekundi beže i tada ih ti možeš uhvatiti.',
     controls: [{ keys: ['←', '↑', '↓', '→'], label: 'Kretanje kursora' }],
     scoring: { comboLabel: 'Chain', popup: 'chain' },
@@ -80,7 +78,6 @@ export const GAMES = {
   },
   'query-racer': {
     id: 'query-racer',
-    title: 'Query Racer',
     rules: 'Kucaj SQL upite znak po znak, tačno kako piše. Novi red je Enter (uvlačenje dodaje editor), a gotov upit izvrši sa Ctrl+Enter. Greška ne pomera kursor i prekida combo.',
     controls: [
       { keys: ['A', '…', 'Z'], label: 'Kucanje upita' },
@@ -90,6 +87,19 @@ export const GAMES = {
     scoring: { comboLabel: 'Flow', steps: 40, popup: 'terminal' },
     Component: lazy(() => import('./query-racer/index.jsx')),
     Summary: lazy(() => import('./query-racer/Summary.jsx')),
+  },
+  'inheritance-run': {
+    id: 'inheritance-run',
+    rules:
+      'Vozilo samo juri napred kroz redove kapija. Skreni u kapiju koju želiš: svaka je odluka u C# kodu koja gradi klasu tvog vozila. Na kraju biraš završnicu: Launch() sa rampe ili Obstacles() kroz izuzetke.',
+    controls: [
+      { keys: ['←', '→'], label: 'Promena trake (ili A / D)' },
+      { keys: ['Space'], label: 'Boost u letu (ili ↑ / W)' },
+      { keys: ['Klik'], label: 'Tap ili swipe levo / desno' },
+    ],
+    scoring: { comboLabel: 'Build', steps: 3, popup: 'terminal' },
+    Component: lazy(() => import('./inheritance-run/index.jsx')),
+    Summary: lazy(() => import('./inheritance-run/Summary.jsx')),
   },
 }
 

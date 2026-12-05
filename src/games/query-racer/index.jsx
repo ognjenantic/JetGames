@@ -326,7 +326,7 @@ function StatusBar({ status, wpm, accuracy, executed, total }) {
             <span className={`truncate ${status.tone === 'error' ? 'text-danger' : 'text-fg'}`}>{status.text}</span>
           </span>
         ) : (
-          <span className="truncate text-fg-unused">DataGrip · Query Racer · novi red je ↵ Enter</span>
+          <span className="truncate text-fg-unused">DataGrip · novi red je ↵ Enter</span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 md:gap-4">

@@ -37,8 +37,8 @@ export const TRACKS = {
     ],
   },
 
-  // CLion / Shortcut Hero: ritam igra, četiri na pod sa oktavnim basom (Em C D Bm).
-  'shortcut-hero': {
+  // CLion / Malloc Tower: synthwave četiri na pod sa oktavnim basom (Em C D Bm).
+  'malloc-tower': {
     bpm: 122,
     root: 52,
     scale: 'minor',
@@ -169,6 +169,30 @@ export const TRACKS = {
         octave: 1,
         min: 2,
         pattern: ['7-6-4-6-7---4---', '6-5-3-5-6---3---', '5-4-2-4-5---7---', '4-3-1-3-4---8---'],
+      },
+      { inst: 'hat', pattern: 'oooooooooooooooo', urgent: true },
+    ],
+  },
+  // Rider / Inheritance Run: vožnja noću, outrun synthwave u f#-molu (F#m D A E) sa basom u osminama.
+  'inheritance-run': {
+    bpm: 128,
+    root: 54,
+    scale: 'minor',
+    chords: [0, 5, 2, 6],
+    echo: 0.75,
+    layers: [
+      { inst: 'pad', mode: 'stack', pattern: '0---------------', vol: 0.9 },
+      { inst: 'sqpluck', mode: 'chord', pattern: '0.2.1.3.0.2.1.3.', octave: 1, vol: 0.7 },
+      { inst: 'bass', mode: 'chord', pattern: '0.0.0.0.0.0.0.2.', octave: -1, min: 1 },
+      { inst: 'kick', pattern: 'x...x...x...x...', min: 1 },
+      { inst: 'snare', pattern: '....x.......x...', min: 1, vol: 0.8 },
+      { inst: 'openhat', pattern: '..x...x...x...x.', min: 1 },
+      {
+        inst: 'lead',
+        mode: 'scale',
+        octave: 1,
+        min: 2,
+        pattern: ['4---2---4-5-7---', '5---4---2---0---', '2---4---5-4-2---', '6---5---4---2---'],
       },
       { inst: 'hat', pattern: 'oooooooooooooooo', urgent: true },
     ],

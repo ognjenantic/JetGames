@@ -375,10 +375,109 @@ export const SOUNDS = {
     k.noise({ filter: 'lowpass', freq: 400, gain: 0.06, decay: 0.08 })
   },
   grow: (k) => fanfare(k, [0, 2, 4, 7], 0.035, { duty: 0.125, gain: 0.04, octave: 1 }),
+
+  /* Malloc Tower. */
+  // Blok legne na toranj: tup udarac i ton koji se penje sa nizom poravnatih.
+  place: (k, { step = 0 } = {}) => {
+    k.tone({ freq: 160, to: 70, glide: 0.08, type: 'triangle', gain: 0.15, decay: 0.12 })
+    k.noise({ filter: 'lowpass', freq: 1600, gain: 0.05, decay: 0.045 })
+    if (step > 0) k.tone({ freq: k.note(step % 10, -1), type: 'square', filter: 2200, gain: 0.025, decay: 0.08 })
+  },
+  // Odsečen višak bloka: rez, pa disonantan "buzz" greške.
+  slice: (k, { big = false } = {}) => {
+    k.noise({ filter: 'highpass', freq: 4000, to: 900, glide: 0.12, gain: big ? 0.09 : 0.065, decay: 0.14 })
+    k.tone({ freq: 233, type: 'square', gain: 0.03, decay: big ? 0.16 : 0.09, filter: 1600 }, 0.03)
+    k.tone({ freq: 247, type: 'square', gain: 0.03, decay: big ? 0.16 : 0.09, filter: 1600 }, 0.03)
+  },
+  realloc: (k) => fanfare(k, [0, 2, 4, 5], 0.04, { octave: 1, gain: 0.035, duty: 0.125 }),
+  // Page fault: dva klika "diska" i spor uzlazni ton dok se stranica mapira.
+  pagefault: (k) => {
+    k.noise({ freq: 3200, q: 4, gain: 0.05, decay: 0.03 })
+    k.noise({ freq: 2500, q: 4, gain: 0.05, decay: 0.03 }, 0.08)
+    k.tone({ freq: k.note(0, -1), to: k.note(4, -1), glide: 0.3, type: 'triangle', gain: 0.06, decay: 0.35 }, 0.12)
+    k.tone({ freq: k.note(5), type: 'triangle', gain: 0.05, decay: 0.2, space: 0.3 }, 0.45)
+  },
+  swapout: (k) => {
+    k.tone({ freq: 700, to: 260, glide: 0.25, type: 'triangle', gain: 0.05, decay: 0.3 })
+    k.noise({ filter: 'lowpass', freq: 900, gain: 0.03, decay: 0.2 })
+  },
+  swapin: (k) => {
+    k.tone({ freq: 260, to: 900, glide: 0.18, type: 'triangle', gain: 0.045, decay: 0.25 })
+  },
+  // SIGSEGV: pad, pa "digitalni" raspad nadole.
+  segfault: (k) => {
+    SOUNDS.crash(k)
+    for (let i = 0; i < 6; i++) {
+      k.tone({ freq: 880 / (1 + i * 0.45), type: 'square', gain: 0.03, decay: 0.05, filter: 3000 }, 0.12 + i * 0.06)
+    }
+  },
+
+  /* Inheritance Run. */
+  // Promena trake: kratak "swish" gume, malo viši ka desnoj traci.
+  lane: (k, { dir = 0 } = {}) => {
+    k.noise({ filter: 'bandpass', freq: 1400 + dir * 300, to: 2600 + dir * 300, glide: 0.08, q: 1.5, gain: 0.05, decay: 0.1 })
+    k.tone({ freq: 220 + dir * 30, to: 300 + dir * 30, glide: 0.06, type: 'triangle', gain: 0.03, decay: 0.07 })
+  },
+  // Prolazak kroz kapiju: električni "zap" polja i uzlazni akord.
+  gate: (k) => {
+    k.noise({ filter: 'highpass', freq: 2500, to: 6000, glide: 0.15, gain: 0.05, decay: 0.18 })
+    k.tone({ freq: 120, to: 60, glide: 0.1, type: 'triangle', gain: 0.12, decay: 0.12 })
+    fanfare(k, [0, 2, 4, 5], 0.035, { duty: 0.25, gain: 0.04, octave: 1 })
+  },
+  // Vozilo postaje izvedena klasa: "kompajliranje" (brzi tikovi), pa udarac i akord koji raste sa nivoom klase.
+  evolve: (k, { tier = 1 } = {}) => {
+    for (let i = 0; i < 5; i++) k.noise({ filter: 'highpass', freq: 5000, gain: 0.025, decay: 0.012 }, i * 0.03)
+    k.tone({ freq: 140, to: 55, glide: 0.18, type: 'triangle', gain: 0.18, decay: 0.22 }, 0.15)
+    k.noise({ filter: 'lowpass', freq: 2400, to: 300, glide: 0.25, gain: 0.08, decay: 0.3 }, 0.15)
+    chord(k, [tier, tier + 2, tier + 4], 0.16, { gain: 0.045, decay: 0.8 })
+  },
+  // Poziv metode: kratak "blip" po svakom okviru poziva (override -> base -> Vehicle silazi niz lestvicu).
+  call: (k, { frames = 1, base = false } = {}) => {
+    k.noise({ filter: 'highpass', freq: 3000, gain: 0.03, decay: 0.05 })
+    for (let i = 0; i < Math.min(frames, 4); i++) {
+      k.tone({ freq: k.note((base ? 5 : 7) - i * 2, 0), type: 'pulse', duty: 0.25, gain: 0.05, decay: 0.09, filter: 3600 }, 0.02 + i * 0.07)
+    }
+  },
+  // Klasa je zapečaćena: metalni "klik" brave i kratak niski ton.
+  seal: (k) => {
+    k.noise({ freq: 3800, q: 6, gain: 0.07, decay: 0.03 })
+    k.noise({ freq: 2600, q: 6, gain: 0.06, decay: 0.04 }, 0.07)
+    k.tone({ freq: k.note(0, -1), type: 'square', filter: 1200, gain: 0.05, decay: 0.3 }, 0.08)
+    k.tone({ freq: k.note(4), type: 'triangle', gain: 0.04, decay: 0.4, space: 0.3 }, 0.12)
+  },
+  // Račvanje ka završnoj fazi: dva tona koja se razilaze, pa akord.
+  fork: (k) => {
+    k.tone({ freq: k.note(0), to: k.note(3), glide: 0.2, type: 'pulse', duty: 0.25, gain: 0.04, decay: 0.25, filter: 3000 })
+    k.tone({ freq: k.note(0), to: k.note(0, -1), glide: 0.2, type: 'pulse', duty: 0.25, gain: 0.04, decay: 0.25, filter: 3000 })
+    chord(k, [0, 2, 4], 0.2, { gain: 0.04, decay: 0.6 })
+  },
+  // Odlazak sa rampe: motor zaurla naviše i udar vazduha.
+  takeoff: (k) => {
+    k.tone({ freq: 90, to: 420, glide: 0.5, type: 'sawtooth', gain: 0.07, decay: 0.6, filter: 1800 })
+    k.noise({ filter: 'bandpass', freq: 600, to: 3200, glide: 0.5, q: 1.2, gain: 0.08, decay: 0.6 })
+    k.tone({ freq: 70, to: 40, glide: 0.2, gain: 0.2, decay: 0.25 })
+  },
+  // Boost u vazduhu: kratak plamen (šum) i ton koji skače.
+  boost: (k, { left = 0 } = {}) => {
+    k.noise({ filter: 'lowpass', freq: 900, to: 3000, glide: 0.12, gain: 0.1, decay: 0.25 })
+    k.tone({ freq: k.note(7 - left), to: k.note(9 - left), glide: 0.08, type: 'square', gain: 0.035, decay: 0.15, filter: 2600 })
+  },
+  // Oznaka daljine u letu: tihi "ping".
+  marker: (k, { step = 0 } = {}) => k.tone({ freq: k.note(step, 1), type: 'triangle', gain: 0.025, decay: 0.12 }),
+  // Sletanje: tup udarac i prašina.
+  land: (k) => {
+    k.tone({ freq: 120, to: 35, glide: 0.25, gain: 0.26, decay: 0.35 })
+    k.noise({ filter: 'lowpass', freq: 1800, to: 200, glide: 0.4, gain: 0.12, decay: 0.5 })
+  },
+  // Izbegnuta prepreka: vazduh koji prođe pored.
+  dodge: (k, { step = 0 } = {}) => {
+    k.noise({ filter: 'bandpass', freq: 2200, to: 800, glide: 0.15, q: 2, gain: 0.04, decay: 0.14 })
+    k.tone({ freq: k.note(step, 1), type: 'pulse', duty: 0.25, gain: 0.025, decay: 0.08, filter: 3200 })
+  },
 }
 
 // Najkraći razmak između dva ista zvuka (s): brza paljba ne sme da se pretvori u šum.
-const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03 }
+const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03, lane: 0.04, dodge: 0.03, marker: 0.05 }
 const lastPlayed = {}
 
 function kit(a) {

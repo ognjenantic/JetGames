@@ -87,10 +87,7 @@ export default function ResultsScreen({ product, game, result }) {
             <header className="flex items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
                 <ProductLogo product={product} size={40} />
-                <div className="flex min-w-0 flex-col">
-                  <h1 className="truncate text-lg leading-tight font-semibold">{game.title}</h1>
-                  <span className="text-xs text-fg-muted">{product.name}</span>
-                </div>
+                <h1 className="truncate text-lg leading-tight font-semibold">{product.name}</h1>
               </div>
               <span className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-xs ${reason.className}`}>
                 {reason.text}
@@ -119,7 +116,7 @@ export default function ResultsScreen({ product, game, result }) {
             {saved ? (
               <p className="animate-pop-in rounded-lg border border-line bg-ink px-4 py-3 text-center text-sm text-fg-muted">
                 Sačuvano: <span className="font-semibold text-fg">{saved.nickname}</span> je{' '}
-                <span className="font-mono text-accent">#{saved.rank}</span> u igri {game.title}.
+                <span className="font-mono text-accent">#{saved.rank}</span> na listi za {product.name}.
               </p>
             ) : (
               <form onSubmit={onSubmit} className="flex w-full gap-3">

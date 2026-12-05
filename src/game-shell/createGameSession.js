@@ -121,10 +121,11 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
     /**
      * Iskakuća oznaka. tone: 'accent' (boja proizvoda) ili 'danger' (crveno).
      * options: points (veličina), at ({ x, y } u koordinatama prozora; bez toga razbacano),
-     * variant (stil igre, npr. 'grade-perfect', 'pixel', 'terminal'), sub (manji drugi red).
+     * variant (stil igre, npr. 'grade-perfect', 'pixel', 'terminal'), sub (manji drugi red),
+     * icon (sličica posle teksta, iste visine kao cifre: 'heart' za izgubljen život).
      */
     popup: (text, tone = 'accent', options = {}) => {
-      const { points = null, at = null, variant = null, sub = null } = options
+      const { points = null, at = null, variant = null, sub = null, icon = null } = options
       let place
       if (at) place = { client: true, x: at.x, y: at.y }
       else place = lastScatter = scatter(lastScatter)
@@ -132,6 +133,7 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
         id: nextId++,
         text,
         sub,
+        icon,
         tone,
         variant,
         size: popupSize(points),

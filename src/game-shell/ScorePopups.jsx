@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useStore } from 'zustand'
+import { HeartIcon } from '../ui/icons.jsx'
 
 // Pravci iskri za velike nagrade (8 zraka, fiksno, bez nasumičnosti u renderu).
 const SPARKS = Array.from({ length: 8 }, (_, i) => {
@@ -66,6 +67,7 @@ function Popup({ popup, layerRef, session, variant }) {
         className={`score-popup ${tone} ${variant ? `score-popup-${variant}` : ''}`}
       >
         {popup.text}
+        {popup.icon === 'heart' && <HeartIcon className="score-popup-icon" />}
         {popup.sub && <small className="score-popup-sub">{popup.sub}</small>}
       </span>
     </div>

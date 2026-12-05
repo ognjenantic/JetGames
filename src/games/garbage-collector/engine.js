@@ -38,7 +38,6 @@ export const UFO_PX = 3.2
 export const PLAYER_Y = 540
 export const GROUND_Y = 572
 export const OOM_Y = PLAYER_Y - 34 // donja ivica formacije ne sme da pređe ovu liniju
-export const HIT_PENALTY = 100
 export const START_LIVES = 3
 export const INTRO = 1 // sekunde ulaska formacije
 export const WAVE_PAUSE = 1.5

@@ -200,7 +200,7 @@ function StatusBar({ log, stats }) {
             </span>
           </span>
         ) : (
-          <span className="truncate text-fg-unused">PyCharm · Python Snake</span>
+          <span className="truncate text-fg-unused">PyCharm</span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-4">

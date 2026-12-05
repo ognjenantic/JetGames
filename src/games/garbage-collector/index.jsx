@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { EVENTS, HIT_PENALTY, POWERS, POWER_TIME, START_LIVES, comboMultiplier, createEngine } from './engine.js'
+import { EVENTS, POWERS, POWER_TIME, START_LIVES, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
+import { HeartIcon } from '../../ui/icons.jsx'
 
 const KEYS = {
   ArrowLeft: 'left',
@@ -150,7 +151,9 @@ export default function GarbageCollector({ session, product }) {
             changed = true
             break
           case 'hit':
-            addScore(-HIT_PENALTY, `−${HIT_PENALTY}`, { at: at(event.x, event.y - 40) })
+            // Udarac košta samo život (i chain), skor ne ide unazad, kao u arkadi.
+            popup('−1', 'danger', { icon: 'heart', points: 100, at: at(event.x, event.y - 40) })
+            session.getState().fx('shake', { tone: 'danger', strength: 9 })
             chain(0)
             renderer.playerHit(event.x, event.y)
             renderer.shake(16)
@@ -233,7 +236,10 @@ function StatusBar({ hud }) {
     <div className="flex h-10 shrink-0 items-center justify-between gap-6 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex items-center gap-2">
         {Array.from({ length: START_LIVES }, (_, i) => (
-          <ShipIcon key={i} lost={i >= hud.lives} />
+          <HeartIcon
+            key={i}
+            className={`h-3.5 w-auto transition-[color,opacity] duration-300 ${i < hud.lives ? 'text-danger' : 'text-fg-unused opacity-40'}`}
+          />
         ))}
       </span>
 
@@ -263,16 +269,6 @@ function StatusBar({ hud }) {
   )
 }
 
-const SHIP_SHAPE = 'polygon(50% 0, 62% 38%, 100% 72%, 100% 100%, 0 100%, 0 72%, 38% 38%)'
-
-function ShipIcon({ lost }) {
-  return (
-    <span
-      className={`h-3.5 w-5 transition-opacity duration-300 ${lost ? 'bg-fg-unused opacity-30' : 'bg-accent-gradient'}`}
-      style={{ clipPath: SHIP_SHAPE }}
-    />
-  )
-}
 
 /** Kao Memory Indicator u IntelliJ-u: popunjenost heap-a raste sa brojem živih objekata. */
 function HeapMeter({ value }) {

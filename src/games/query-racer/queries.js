@@ -82,7 +82,7 @@ SELECT * FROM monthly ORDER BY m;`,
   },
   {
     id: 'rank-players',
-    title: 'Rang lista igrača Query Racer-a',
+    title: 'Rang lista igrača',
     concept: 'Window funkcija',
     result: '10 rows retrieved',
     sql: `SELECT name, score,

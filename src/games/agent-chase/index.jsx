@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { sfx } from '../../audio/sfx.js'
+import { HEART_PATH } from '../../ui/icons.jsx'
 
 const logoUrls = import.meta.glob('../../assets/agents/*.svg', { eager: true, query: '?url', import: 'default' })
 const logoUrl = (id) => logoUrls[`../../assets/agents/${id}.svg`]
@@ -133,7 +134,6 @@ const MAX_AGENT_SPEED = 5.6 // agenti su uvek sporiji od igrača
 const LIVES = 3
 const INVULNERABLE = 3 // s posle udarca
 const HIT_RADIUS = 0.5 // u poljima
-const HIT_PENALTY = -75
 const LEVEL_BONUS = 250
 // Chain: zadaci pokupljeni jedan za drugim. Ako CHAIN_WINDOW s nema novog zadatka
 // (npr. hodaš već očišćenim hodnikom), lanac se gasi. Svakih CHAIN_STEP raste množilac.
@@ -147,6 +147,7 @@ const LATE_TURN = 0.3 // skretanje pritisnuto do ovoliko polja posle raskršća 
 const FONT = '600 13px "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
 const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
 const DANGER = '#ff4d5e'
+const heartPath = new Path2D(HEART_PATH)
 
 const isWall = (x, y) => maze[y]?.[x] !== '.'
 
@@ -515,7 +516,9 @@ export default function AgentChase({ session, product }) {
       setCombo(0)
       flash = 1
       sfx.play('hurt')
-      session.getState().addScore(HIT_PENALTY, String(HIT_PENALTY), { at: playerAt() })
+      // Udarac košta samo život (i chain), skor ne ide unazad, kao u Pac-Man-u.
+      session.getState().popup('−1', 'danger', { icon: 'heart', points: 100, at: playerAt() })
+      session.getState().fx('shake', { tone: 'danger', strength: 9 })
       session.getState().setSummary({ ...stats })
       if (lives <= 0) {
         session.getState().end('failed', { ...stats })
@@ -812,11 +815,15 @@ export default function AgentChase({ session, product }) {
       ctx.font = k < 1 ? `600 ${Math.round(13 * Math.max(0.85, k))}px ${MONO}` : FONT
       ctx.fillStyle = 'rgba(157,160,168,0.9)'
       ctx.fillText(`Level ${level + 1}`, width - pad, 22 * k)
+      // Životi kao pikselizovana srca, isti oblik kao oznaka „−1“ pri udarcu.
+      const px = (18 * k) / 7
       for (let i = 0; i < LIVES; i++) {
+        ctx.save()
+        ctx.translate(width - pad - 18 * k - i * 24 * k, 56 * k - 3 * px)
+        ctx.scale(px, px)
         ctx.fillStyle = i < lives ? DANGER : 'rgba(111,115,122,0.35)'
-        ctx.beginPath()
-        ctx.arc(width - pad - 8 * k - i * 24 * k, 56 * k, 8 * k, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.fill(heartPath)
+        ctx.restore()
       }
       if (fright > 0 && intro <= 0) {
         ctx.fillStyle = FRIGHT_STROKE

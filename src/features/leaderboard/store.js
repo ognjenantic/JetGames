@@ -24,7 +24,19 @@ export const useLeaderboardStore = create(
           return { nickname, entries: { ...state.entries, [gameId]: list } }
         }),
     }),
-    { name: 'jetbrains-leaderboard', version: 1 },
+    {
+      name: 'jetbrains-leaderboard',
+      version: 2,
+      // v2: CLion igra Shortcut Hero je zamenjena Malloc Tower-om; stari rezultati ne bi smeli da ulaze u ukupnu listu.
+      migrate: (state, version) => {
+        if (version < 2 && state?.entries) {
+          const entries = { ...state.entries }
+          delete entries['shortcut-hero']
+          return { ...state, entries }
+        }
+        return state
+      },
+    },
   ),
 )
 

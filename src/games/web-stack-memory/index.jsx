@@ -338,7 +338,7 @@ function StatusBar({ view, last, onFindUsages }) {
             )}
           </span>
         ) : (
-          <span className="text-fg-unused">WebStorm · Web Stack Memory</span>
+          <span className="text-fg-unused">WebStorm</span>
         )}
       </span>
 

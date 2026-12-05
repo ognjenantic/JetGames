@@ -20,11 +20,11 @@ export const PRODUCTS = [
     id: 'clion',
     name: 'CLion',
     short: 'CL',
-    gameId: 'shortcut-hero',
+    gameId: 'malloc-tower',
     description: 'IDE za C i C++, sa ugrađenom podrškom za CMake, debagovanje i refaktorisanje.',
     fact:
       'CLion je izašao u aprilu 2015, a nastao je iz C++ podrške koju je JetBrains prvo razvijao za AppCode, svoj IDE za iOS i macOS. Za prve dve nedelje preuzet je oko 30.000 puta.',
-    tip: 'Ctrl+Shift+A (⌘⇧A) otvara Find Action: ukucaj ime bilo koje akcije i odmah vidiš i njenu prečicu.',
+    tip: 'Tokom debagovanja izaberi pokazivač i otvori Memory View: vidiš sirove bajtove oko te adrese. Greške iz igre (heap-buffer-overflow, curenja) CLion hvata preko AddressSanitizer-a i Valgrind Memcheck-a, sa tačnom linijom koda.',
     colors: { accent: '#00d980', from: '#00d980', via: '#009ae5', to: '#ff2d90' },
   },
   {
@@ -82,6 +82,17 @@ export const PRODUCTS = [
     tip: 'Ctrl+Enter (⌘↩) izvršava upit na kom je kursor, a Ctrl+Space dopunjava imena tabela i kolona direktno iz šeme baze.',
     // Akcenat je roze iz logotipa, da se DataGrip ne bi mešao sa CLion-ovom zelenom.
     colors: { accent: '#ff43f2', from: '#00d980', via: '#7256ff', to: '#ff43f2' },
+  },
+  {
+    id: 'rider',
+    name: 'Rider',
+    short: 'RD',
+    gameId: 'inheritance-run',
+    description: 'IDE za .NET i C#: ASP.NET, Unity, Unreal Engine i desktop aplikacije, sa analizom koda iz ReSharper-a.',
+    fact:
+      'Rider 1.0 je izašao u avgustu 2017. Interfejs je IntelliJ platforma, a C# kod analizira ReSharper, koji radi kao poseban .NET proces u pozadini. Od oktobra 2024. besplatan je za nekomercijalnu upotrebu.',
+    tip: 'Ikonice na margini pored metode pokazuju šta ona override-uje i ko nju override-uje: klik vodi do base verzije ili do izvedenih klasa. Celo stablo nasleđivanja vidiš u Type Hierarchy prozoru.',
+    colors: { accent: '#ffb700', from: '#007dfe', via: '#ffb700', to: '#ff0a67' },
   },
 ].map((product) => ({ ...product, logo: logo(product.id) }))
 

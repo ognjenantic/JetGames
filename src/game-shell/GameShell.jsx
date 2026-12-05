@@ -36,7 +36,7 @@ export default function GameShell({ session, game, product }) {
   }, [session])
 
   // Esc pauzira i nastavlja. Sluša se u capture fazi i ne prosleđuje dalje,
-  // da igra ne bi Esc shvatila kao svoj taster (npr. pogrešnu prečicu u Shortcut Hero-u).
+  // da igra ne bi Esc shvatila kao svoj taster.
   // Igra se pauzira i kada prozor izgubi fokus ili se tab sakrije.
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -64,7 +64,7 @@ export default function GameShell({ session, game, product }) {
     <div className="flex h-full flex-col">
       <TimerBar session={session} />
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-2 md:px-6 lg:px-8 lg:py-3">
-        <h1 className="truncate text-base font-semibold lg:text-lg">{game.title}</h1>
+        <h1 className="truncate text-base font-semibold lg:text-lg">{product.name}</h1>
         <ScoreDisplay session={session} gameId={game.id} scoring={game.scoring} />
         <div className="flex items-center justify-end gap-4">
           <TimeLeft session={session} />

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import { sfx } from '../audio/sfx.js'
 import { PRODUCTS, getProduct } from '../data/products.js'
-import { getGame } from '../games/registry.js'
 import { topForGame, topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
 import Button from '../ui/Button.jsx'
 import Panel from '../ui/Panel.jsx'
@@ -26,7 +25,6 @@ export default function LeaderboardScreen() {
 
   const [tab, setTab] = useState(currentProductId ?? OVERALL)
   const product = tab === OVERALL ? null : getProduct(tab)
-  const game = product ? getGame(product.gameId) : null
   const rows = product ? topForGame(entries, product.gameId) : topOverall(entries)
 
   return (
@@ -50,14 +48,14 @@ export default function LeaderboardScreen() {
         </div>
 
         <p className="-mt-2 text-sm text-fg-muted">
-          {game ? `Najbolji rezultati u igri ${game.title} (${product.name}).` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
+          {product ? `Najbolji rezultati za ${product.name}.` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
         </p>
 
         {rows.length === 0 ? (
           <div className="grid place-items-center gap-1 rounded-lg border border-dashed border-line py-12 text-center">
             <p className="font-semibold">Još nema rezultata</p>
             <p className="text-sm text-fg-muted">
-              {game ? `Odigraj ${game.title} i uđi na listu.` : 'Odigraj prvu partiju i uđi na listu.'}
+              {product ? `Odigraj ${product.name} i uđi na listu.` : 'Odigraj prvu partiju i uđi na listu.'}
             </p>
           </div>
         ) : (
