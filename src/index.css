@@ -664,7 +664,7 @@ body {
 /*
  * ===== Neon IDE: arkadni sloj preko IDE izgleda =====
  * Paneli, tipografija i kontrole ostaju po New UI Dark temi; preko njih ide neon ivica
- * u gradijentu proizvoda, animirana pozadina (aurora + mreža "poda"), blag CRT
+ * u gradijentu proizvoda, animirana pozadina (aurora + mreža tačkica sa talasom svetla), blag CRT
  * i kratki bljeskovi/udarci na velikim momentima. Sve boje su iz --accent*.
  */
 
@@ -730,7 +730,10 @@ body {
   }
 }
 
-/* Pozadina kabineta: aurora mrlje u bojama proizvoda + mreža "poda" koja klizi ka gledaocu. */
+/*
+ * Pozadina kabineta: aurora mrlje u bojama proizvoda i mreža tačkica (kao na jetbrains.com).
+ * Preko tačkica povremeno dijagonalno pređe talas svetla u boji proizvoda (`.backdrop-dots`).
+ */
 .arcade-backdrop {
   position: absolute;
   inset: 0;
@@ -741,15 +744,14 @@ body {
   transition: opacity 0.6s var(--ease-out-soft);
 }
 .arcade-backdrop::before {
-  /* Fina IDE mreža preko gornjeg dela. */
+  /* Mirna mreža tačkica, gasi se ka ivicama. */
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, black 30%, transparent 100%);
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.075) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 25%, transparent 100%);
 }
 .aurora {
   position: absolute;
@@ -790,39 +792,42 @@ body {
     transform: translate(-5vmax, 7vmax) scale(0.95);
   }
 }
-.arcade-floor {
+/* Talas svetla: iste tačkice u boji proizvoda, vidljive samo u traci koja prelazi ekran. */
+.backdrop-dots {
   position: absolute;
-  left: -50%;
-  right: -50%;
-  bottom: -2%;
-  height: 40%;
-  transform-origin: 50% 0;
-  transform: perspective(320px) rotateX(64deg);
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--accent) 34%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 34%, transparent) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: linear-gradient(to bottom, transparent 0%, black 45%);
-  animation: floor-scroll 1.8s linear infinite;
+  inset: 0;
+  opacity: 0.55;
+  background-image: radial-gradient(circle, var(--accent) 1.1px, transparent 1.7px);
+  background-size: 24px 24px;
+  background-position: center;
+  mask-image:
+    linear-gradient(115deg, transparent 38%, black 50%, transparent 62%),
+    radial-gradient(ellipse 85% 75% at 50% 45%, black 25%, transparent 100%);
+  mask-size:
+    300% 100%,
+    100% 100%;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+  mask-position:
+    100% 0,
+    0 0;
+  animation: dots-sweep 11s ease-in-out infinite;
 }
-.arcade-horizon {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 38%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent-from), var(--accent-via), var(--accent-to), transparent);
-  box-shadow: 0 0 18px 2px color-mix(in srgb, var(--accent) 55%, transparent);
-  opacity: 0.6;
-}
-@keyframes floor-scroll {
-  to {
-    background-position: 0 64px;
+@keyframes dots-sweep {
+  0% {
+    mask-position:
+      100% 0,
+      0 0;
+  }
+  55%,
+  100% {
+    mask-position:
+      0 0,
+      0 0;
   }
 }
-/* U igri je pozadina prigušena i bez poda, da ne smeta tabli. */
-.arcade-backdrop[data-dim='true'] .arcade-floor,
-.arcade-backdrop[data-dim='true'] .arcade-horizon {
+/* U igri je pozadina prigušena i bez talasa, da ne smeta tabli. */
+.arcade-backdrop[data-dim='true'] .backdrop-dots {
   display: none;
 }
 .arcade-backdrop[data-dim='true'] .aurora {
@@ -1216,7 +1221,6 @@ body {
   .neon-frame::after,
   .neon-fever,
   .aurora,
-  .arcade-floor,
   .bulb,
   .blink-arcade,
   .btn-shine::after,
@@ -1229,7 +1233,8 @@ body {
   }
   .screen-flash,
   .fx-edge,
-  .shockwave {
+  .shockwave,
+  .backdrop-dots {
     display: none;
   }
 }
@@ -1583,13 +1588,12 @@ body {
 
 /*
  * Lagani režim (`gfx-lite` na korenu aplikacije, prekidač „Efekti“ dole desno):
- * za slabije računare. Pozadina je mirna kao ranije (sjaj u boji proizvoda + fina mreža),
- * nema CRT-a, aurore ni poda; neon ivice su statičan sjaj umesto ivice koja kruži;
+ * za slabije računare. Pozadina je mirna kao ranije (sjaj u boji proizvoda + mreža tačkica),
+ * nema CRT-a, aurore ni talasa preko tačkica; neon ivice su statičan sjaj umesto ivice koja kruži;
  * bez beskonačnih animacija, bljeskova, iskri i zamućenja pozadine. Igre se ne menjaju.
  */
 .gfx-lite .aurora,
-.gfx-lite .arcade-floor,
-.gfx-lite .arcade-horizon,
+.gfx-lite .backdrop-dots,
 .gfx-lite .crt,
 .gfx-lite .screen-flash,
 .gfx-lite .shockwave,

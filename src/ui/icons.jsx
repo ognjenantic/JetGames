@@ -71,12 +71,12 @@ export function CloseIcon(props) {
   )
 }
 
-/** Kružna strelica: ponovi (spin ponovo). */
-export function RetryIcon(props) {
+/** Kućica: povratak na početak (bubanj). */
+export function HomeIcon(props) {
   return (
     <svg {...base} {...props}>
-      <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.6" />
-      <path d="M13.5 2.4v3.2h-3.2" />
+      <path d="M2.5 7.5L8 2.5l5.5 5" />
+      <path d="M4 6.5v7h3v-4h2v4h3v-7" />
     </svg>
   )
 }
