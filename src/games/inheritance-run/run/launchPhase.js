@@ -2,8 +2,8 @@ import { drive, strafe } from './drive.js'
 
 /*
  * LAUNCH: vozilo se zaleti, popne uz rampu i poleti. Daljina i visina leta zavise
- * od statistika: brzina odlaska je speedK * √LaunchPower (lako i brzo = dalje), a ugao
- * raste sa Lift-om (Jump()). U vazduhu svaki Fuel je jedan boost (Space / ↑ / tap),
+ * od statistika: brzina odlaska je speedK * √LaunchPower (lako i brzo = dalje), ugao je
+ * stalan (config.final.launch.angle). U vazduhu svaki Fuel je jedan boost (Space / ↑ / tap),
  * najviše boost.max po letu.
  * Posle sletanja vozilo proklizava do zaustavljanja.
  *
@@ -41,7 +41,7 @@ export function createLaunchPhase(state, config) {
   function lift(events) {
     const power = vehicle.launchPower
     const speed = L.speedK * Math.sqrt(Math.max(0, power))
-    const angle = Math.min(L.maxAngle, L.baseAngle + vehicle.lift * L.liftAngle)
+    const angle = L.angle
     vForward = speed * Math.cos(angle * DEG)
     vUp = speed * Math.sin(angle * DEG)
     state.y = L.rampHeight
@@ -84,14 +84,14 @@ export function createLaunchPhase(state, config) {
         state.y = Math.max(0, Math.min(1, (state.distance - rampStart) / L.rampLength)) * L.rampHeight
         if (state.distance >= rampEnd) lift(events)
       } else if (mode === 'air') {
-        strafe(state, dt)
+        strafe(state, dt, config)
         fly(dt, events)
         state.speed = vForward
       } else if (mode === 'skid') {
         vForward *= Math.exp(-L.skidFriction * dt)
         state.distance += vForward * dt
         state.speed = vForward
-        strafe(state, dt)
+        strafe(state, dt, config)
         if (vForward < 0.6) {
           mode = 'done'
           events.push({ type: 'stopped', meters: Math.round(meters * 10) / 10, height: Math.round(height * 10) / 10 })

@@ -91,7 +91,7 @@ export const GAMES = {
   'inheritance-run': {
     id: 'inheritance-run',
     rules:
-      'Vozilo samo juri napred kroz redove kapija. Skreni u kapiju koju želiš: svaka je odluka u C# kodu koja gradi klasu tvog vozila. Na kraju biraš završnicu: Launch() sa rampe ili Obstacles() kroz izuzetke.',
+      'Vozilo samo juri napred kroz redove kapija. Skreni u kapiju koju želiš: svaka je odluka u C# kodu koja gradi klasu tvog vozila. Na kraju biraš završnicu: Launch() sa rampe ili Obstacles(), probijanje kroz zidove izuzetaka.',
     controls: [
       { keys: ['←', '→'], label: 'Promena trake (ili A / D)' },
       { keys: ['Space'], label: 'Boost u letu (ili ↑ / W)' },

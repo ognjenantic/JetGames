@@ -8,25 +8,25 @@ import { Vehicle } from '../Vehicle.js'
 
 export class Car extends Vehicle {
   static id = 'Car'
-  static look = { ...Vehicle.look, width: 0.62, body: 0.24 }
+  static look = { ...Vehicle.look, width: 0.62, length: 1.4, body: 0.24 }
 
   constructor(config) {
     super(config)
     this.modify(config.vehicles.Car.stats)
   }
 
-  /** ABS: kočenje uz to i štiti. */
-  brake() {
-    this.frame(Car, 'brake', () => {
-      super.brake()
-      this.own(Car, 'brake')
+  /** Karoserija od čelika: oklop drži bolje nego na golom Vehicle-u. */
+  addArmor() {
+    this.frame(Car, 'addArmor', () => {
+      super.addArmor()
+      this.own(Car, 'addArmor')
     })
   }
 }
 
 export class SportsCar extends Car {
   static id = 'SportsCar'
-  static look = { ...Car.look, width: 0.68, body: 0.19, cabin: 0.54, cabinH: 0.15, lift: 0.03 }
+  static look = { ...Car.look, width: 0.68, length: 1.5, body: 0.19, cabin: 0.54, cabinH: 0.15, lift: 0.03 }
 
   constructor(config) {
     super(config)
@@ -69,7 +69,7 @@ export class RaceCar extends SportsCar {
 export class DragRacer extends SportsCar {
   static id = 'DragRacer'
   static sealed = true
-  static look = { ...SportsCar.look, wheel: 0.3, wheelW: 0.17, cabinH: 0.12, spoiler: true }
+  static look = { ...SportsCar.look, length: 1.7, wheel: 0.3, wheelW: 0.17, cabinH: 0.12, spoiler: true }
 
   constructor(config) {
     super(config)
@@ -89,7 +89,7 @@ export class DragRacer extends SportsCar {
 export class Van extends Car {
   static id = 'Van'
   static sealed = true
-  static look = { ...Car.look, width: 0.66, cabin: 0.96, cabinH: 0.34 }
+  static look = { ...Car.look, width: 0.66, length: 1.55, cabin: 0.96, cabinH: 0.34 }
 
   constructor(config) {
     super(config)
@@ -119,11 +119,11 @@ export class OffRoadCar extends Car {
     this.modify(config.vehicles.OffRoadCar.stats)
   }
 
-  /** Vešanje ublaži sletanje. */
-  jump() {
-    this.frame(OffRoadCar, 'jump', () => {
-      super.jump()
-      this.own(OffRoadCar, 'jump')
+  /** Bull bar napred: Car.AddArmor() + još malo čelika. */
+  addArmor() {
+    this.frame(OffRoadCar, 'addArmor', () => {
+      super.addArmor()
+      this.own(OffRoadCar, 'addArmor')
     })
   }
 }
@@ -138,10 +138,10 @@ export class RallyCar extends OffRoadCar {
     this.modify(config.vehicles.RallyCar.stats)
   }
 
-  /** Bez base: reli vozač usporava bez gubitka brzine (zamenjuje ponašanje). */
-  slowDown() {
-    this.frame(RallyCar, 'slowDown', () => {
-      this.own(RallyCar, 'slowDown')
+  /** Bez base: anti-lag turbo ne skida oklop (zamenjuje ponašanje). */
+  turbo() {
+    this.frame(RallyCar, 'turbo', () => {
+      this.own(RallyCar, 'turbo')
     })
   }
 }
@@ -161,11 +161,11 @@ export class DuneBuggy extends OffRoadCar {
     return super.launchPower * this.config.vehicles.DuneBuggy.launch
   }
 
-  /** Dugi hod opruga: odskoči visoko. */
-  jump() {
-    this.frame(DuneBuggy, 'jump', () => {
-      super.jump()
-      this.own(DuneBuggy, 'jump')
+  /** Lak ram: turbo ga baci napred više nego teška kola. */
+  turbo() {
+    this.frame(DuneBuggy, 'turbo', () => {
+      super.turbo()
+      this.own(DuneBuggy, 'turbo')
     })
   }
 }

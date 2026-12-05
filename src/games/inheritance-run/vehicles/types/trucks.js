@@ -8,7 +8,7 @@ import { Vehicle } from '../Vehicle.js'
 
 export class Truck extends Vehicle {
   static id = 'Truck'
-  static look = { ...Vehicle.look, width: 0.78, body: 0.26, cabin: 0.92, cabinH: 0.42, lift: 0.1, wheel: 0.22, wheelW: 0.14 }
+  static look = { ...Vehicle.look, width: 0.78, length: 2.1, body: 0.26, cabin: 0.92, cabinH: 0.42, lift: 0.1, wheel: 0.24, wheelW: 0.14, cargo: true }
 
   constructor(config) {
     super(config)
@@ -34,7 +34,7 @@ export class Truck extends Vehicle {
 export class MonsterTruck extends Truck {
   static id = 'MonsterTruck'
   static sealed = true
-  static look = { ...Truck.look, width: 0.72, body: 0.22, cabin: 0.62, cabinH: 0.2, lift: 0.34, wheel: 0.46, wheelW: 0.2 }
+  static look = { ...Truck.look, width: 0.72, length: 1.6, body: 0.22, cabin: 0.62, cabinH: 0.2, lift: 0.34, wheel: 0.46, wheelW: 0.2, cargo: false }
 
   constructor(config) {
     super(config)
@@ -46,11 +46,11 @@ export class MonsterTruck extends Truck {
     return super.launchPower * this.config.vehicles.MonsterTruck.launch
   }
 
-  /** Ogromni točkovi: najveći odraz među kamionima. */
-  jump() {
-    this.frame(MonsterTruck, 'jump', () => {
-      super.jump()
-      this.own(MonsterTruck, 'jump')
+  /** V8 motor: ubrzava kao da nije kamion. */
+  speedUp() {
+    this.frame(MonsterTruck, 'speedUp', () => {
+      super.speedUp()
+      this.own(MonsterTruck, 'speedUp')
     })
   }
 }
@@ -58,7 +58,7 @@ export class MonsterTruck extends Truck {
 export class Tanker extends Truck {
   static id = 'Tanker'
   static sealed = true
-  static look = { ...Truck.look, cabin: 0, tank: true }
+  static look = { ...Truck.look, length: 2.2, cabin: 0, tank: true, cargo: false }
 
   constructor(config) {
     super(config)

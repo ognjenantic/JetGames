@@ -8,25 +8,25 @@ import { Vehicle } from '../Vehicle.js'
 
 export class Bike extends Vehicle {
   static id = 'Bike'
-  static look = { ...Vehicle.look, family: 'bike', width: 0.22, body: 0.15, wheel: 0.34, wheelW: 0.07, lift: 0, rider: true }
+  static look = { ...Vehicle.look, family: 'bike', width: 0.5, length: 1.1, body: 0.15, wheel: 0.36, wheelW: 0.05, lift: 0, seat: 0.42 }
 
   constructor(config) {
     super(config)
     this.modify(config.vehicles.Bike.stats)
   }
 
-  /** Lak ram: odraz je jači nego kod Vehicle-a. */
-  jump() {
-    this.frame(Bike, 'jump', () => {
-      super.jump()
-      this.own(Bike, 'jump')
+  /** Lak ram: svako ubrzanje vredi malo više nego kod Vehicle-a. */
+  speedUp() {
+    this.frame(Bike, 'speedUp', () => {
+      super.speedUp()
+      this.own(Bike, 'speedUp')
     })
   }
 }
 
 export class Motorcycle extends Bike {
   static id = 'Motorcycle'
-  static look = { ...Bike.look, width: 0.3, body: 0.2, wheelW: 0.1, exhaust: true }
+  static look = { ...Bike.look, width: 0.56, length: 1.28, wheel: 0.38, wheelW: 0.09, seat: 0.44, engine: true }
 
   constructor(config) {
     super(config)
@@ -45,7 +45,7 @@ export class Motorcycle extends Bike {
 export class SuperBike extends Motorcycle {
   static id = 'SuperBike'
   static sealed = true
-  static look = { ...Motorcycle.look, width: 0.34, fairing: true }
+  static look = { ...Motorcycle.look, width: 0.44, length: 1.32, fairing: true }
 
   constructor(config) {
     super(config)
@@ -64,7 +64,7 @@ export class SuperBike extends Motorcycle {
 export class Chopper extends Motorcycle {
   static id = 'Chopper'
   static sealed = true
-  static look = { ...Motorcycle.look, width: 0.36, bars: true }
+  static look = { ...Motorcycle.look, width: 0.7, length: 1.45, wheel: 0.4, seat: 0.36, bars: true }
 
   constructor(config) {
     super(config)
@@ -88,7 +88,7 @@ export class Chopper extends Motorcycle {
 export class Bmx extends Bike {
   static id = 'Bmx'
   static sealed = true
-  static look = { ...Bike.look, width: 0.18, body: 0.06, wheel: 0.27, wheelW: 0.05, stand: true }
+  static look = { ...Bike.look, width: 0.48, length: 0.92, wheel: 0.28, wheelW: 0.05, seat: 0.34, stand: true }
 
   constructor(config) {
     super(config)
@@ -100,11 +100,10 @@ export class Bmx extends Bike {
     return super.launchPower * this.config.vehicles.Bmx.launch
   }
 
-  /** Bike.Jump() + trik u vazduhu: veći odraz, rizičnije sletanje. */
-  jump() {
-    this.frame(Bmx, 'jump', () => {
-      super.jump()
-      this.own(Bmx, 'jump')
+  /** Bez base: pedale ubrzavaju bez trošenja goriva (zamenjuje ponašanje). */
+  speedUp() {
+    this.frame(Bmx, 'speedUp', () => {
+      this.own(Bmx, 'speedUp')
     })
   }
 }

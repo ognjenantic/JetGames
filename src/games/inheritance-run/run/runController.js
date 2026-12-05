@@ -18,10 +18,9 @@ import { createFinalPhase, propertyFrames } from './phaseManager.js'
  *   { type: 'steer', lane, blocked }      promena trake (blocked: već je na ivici)
  *   { type: 'gate', row, gate }           prolazak kroz kapiju
  *   { type: 'evolve', from, to, tier }    vozilo je postalo izvedena klasa
- *   { type: 'seal', id }                  klasa je zapečaćena
  *   { type: 'call', gate, frames }        pozvana metoda (frames: okviri izvršenih implementacija)
  *   { type: 'fork', gate, phase, recommended, frames }   početak završne faze
- *   + događaji završne faze (takeoff, boost, marker, land, stopped / dodge, hit, wreck, course-clear)
+ *   + događaji završne faze (takeoff, boost, marker, land, stopped / smash, wreck, course-clear)
  *   { type: 'done', reason }              vožnja je gotova ('completed' ili 'failed')
  */
 export function createRunController(config) {

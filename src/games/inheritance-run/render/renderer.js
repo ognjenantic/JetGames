@@ -1,24 +1,28 @@
-import { CODE_COLORS, tokenize } from './syntax.js'
-import { drawFinalHud, drawMarkers, drawObstacle, drawRamp } from './finalArt.js'
+import { CODE_COLORS } from './syntax.js'
+import { CUBE, drawCube, drawFinalHud, drawMarkers, drawRamp, drawShard } from './finalArt.js'
+import { MONO, drawText, fitSize } from './text.js'
 import { drawVehicle as drawVehicleArt } from './vehicleArt.js'
 
 /*
  * Crtanje Inheritance Run-a: pseudo-3D staza (perspektiva iz jedne tačke) na 2D canvasu.
  * Samo čita runController.view(), ne menja stanje igre.
  *
- * Kamera je iza vozila i iznad njega. Tačka sveta (x bočno, z napred od vozila,
- * y visina) projektuje se kao: dubina = z + CAM_BACK, ekran = centar + (x, camH - y) * f / dubina.
+ * Kamera je iza vozila i dovoljno iznad njega da se vidi krov (2.5D). Tačka sveta
+ * (x bočno, z napred od prednjeg dela vozila, y visina) projektuje se kao:
+ * dubina = z + CAM_BACK, ekran = centar + (x, camH - y) * f / dubina.
  * Kamera se diže sa vozilom kad poleti sa rampe (camH), pa tlo "pada" ispod njega.
  * f (žižna daljina u px) se računa iz veličine table, pa se staza uvek uklapa.
+ * Vozilo i kocke su mala 3D tela (solid.js), tekst se skalira glatko (text.js).
  */
 
-const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
-const CAM_H = 1.55 // visina kamere
-const CAM_BACK = 9 // koliko je kamera iza vozila (daleko + uska žiža = blaga perspektiva, kapije se čitaju ranije)
+const CAM_H = 2.05 // visina kamere
+const CAM_BACK = 16 // koliko je kamera iza vozila (daleko + uska žiža = blaga perspektiva, kapije se čitaju ranije)
 const FAR = 150 // dokle se staza vidi
 const NEAR = 0.5 // najmanja dubina koja se još crta
 const ROAD_HALF = 1.62
-const GATE = { half: 0.44, height: 1.5, panel: 0.5, post: 0.07 }
+const FRONT = 0.3 // prednji deo vozila (z): kapije i kocke se probijaju kad ih on stigne
+const GATE = { half: 0.47, height: 1.72, panel: 0.8, post: 0.06 }
+const LABEL = { code: 0.25, hint: 0.12 } // veličina teksta na kapiji (jedinice staze)
 const BUILD_TIME = 0.55 // s: novi red kapija se "kompajlira" na stazi (stubovi rastu, kod se ukuca)
 const POP_TIME = 0.4 // s: animacija promene klase vozila
 
@@ -99,6 +103,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
   let particles = []
   let rings = []
   let streaks = []
+  let shards = [] // komadi razbijenih kocki, u koordinatama sveta (z = pređeni put)
   const shattered = new Set() // kapije kroz koje je vozilo prošlo: ne crtaju se dalje
 
   /* ---------- projekcija ---------- */
@@ -113,6 +118,12 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     syOf,
     get f() {
       return f
+    },
+    get camX() {
+      return camX
+    },
+    get camH() {
+      return camH
     },
     CAM_BACK,
     NEAR,
@@ -249,26 +260,24 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
   /* ---------- kapije ---------- */
 
-  /** Tekst kapije obojen kao C# u Rider-u, centriran na (x, y); dugačko ime se smanji da stane u `maxWidth`. */
-  function drawCode(text, x, y, size, maxWidth) {
-    ctx.font = `600 ${size}px ${MONO}`
-    const natural = ctx.measureText(text).width
-    if (natural > maxWidth) ctx.font = `600 ${Math.floor((size * maxWidth) / natural)}px ${MONO}`
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    const tokens = tokenize(text)
-    const total = ctx.measureText(text).width
-    let cursor = x - total / 2
-    for (const token of tokens) {
-      ctx.fillStyle = CODE_COLORS[token.kind]
-      ctx.fillText(token.text, cursor, y)
-      cursor += ctx.measureText(token.text).width
-    }
-  }
+  /** Boja kapije po vrsti: nasleđivanje u boji proizvoda, metode kao metode, base kao ključna reč. */
+  const gateColor = (gate) => (gate.kind === 'method' ? (gate.mode === 'base' ? CODE_COLORS.keyword : CODE_COLORS.method) : theme.accent)
 
-  /** Boja kapije po vrsti: nasleđivanje u boji proizvoda, `sealed` kao ključna reč, metode kao metode. */
-  const GATE_COLORS = { sealed: CODE_COLORS.keyword, method: CODE_COLORS.method }
-  const gateColor = (gate) => GATE_COLORS[gate.kind] ?? theme.accent
+  /**
+   * Kod na kapiji u jednom ili dva reda: dugačak `override X()` se lomi na ključnu reč
+   * (manja, gore) i ime metode, da ime ostane krupno.
+   */
+  function codeLines(code, size, maxWidth) {
+    const single = fitSize(ctx, code, size, maxWidth)
+    const space = code.indexOf(' ')
+    if (single >= size * 0.8 || space <= 0 || code.startsWith(':')) return [{ text: code, size: single }]
+    const head = code.slice(0, space)
+    const tail = code.slice(space + 1)
+    return [
+      { text: head, size: fitSize(ctx, head, size * 0.62, maxWidth) },
+      { text: tail, size: fitSize(ctx, tail, size, maxWidth) },
+    ]
+  }
 
   function drawGate(gate, z, { focus, fade, elapsed, build }) {
     const depth = depthOf(z)
@@ -312,23 +321,36 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       ctx.fillStyle = alpha(theme.panel, 0.95)
       ctx.strokeStyle = focus ? color : alpha(color, 0.6)
       ctx.lineWidth = Math.max(1, s * 0.014)
-      const radius = Math.min(8, panelH * 0.25)
+      const radius = Math.min(10, panelH * 0.18)
       ctx.beginPath()
       ctx.roundRect(cx - half - post / 2, top, half * 2 + post, panelH, radius)
       ctx.fill()
       ctx.stroke()
       ctx.shadowBlur = 0
 
-      const size = Math.round(0.17 * s)
-      const code = gate.code.slice(0, Math.ceil(gate.code.length * typed))
-      if (size >= 5) drawCode(code, cx, top + panelH * 0.36, size, half * 1.9)
-      const hintSize = Math.round(0.085 * s)
-      if (hintSize >= 7 && typed >= 1 && gate.hint) {
-        ctx.font = `${hintSize}px ${MONO}`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillStyle = theme.muted
-        ctx.fillText(gate.hint, cx, top + panelH * 0.74, half * 2)
+      // Tekst se pojavi postepeno dok je još sitan, umesto da "iskoči".
+      const maxWidth = (half * 2 + post) * 0.9
+      const code = typed >= 1 ? gate.code : gate.code.slice(0, Math.ceil(gate.code.length * typed))
+      const lines = codeLines(code, LABEL.code * s, maxWidth)
+      const visible = clamp01((lines[lines.length - 1].size - 3) / 5)
+      if (visible > 0) {
+        ctx.globalAlpha = fade * visible
+        // Pregled efekta ("Speed +4 · Armor −1") ide u dva reda, da bude krupniji.
+        const hints = typed >= 1 && gate.hint ? gate.hint.split(' · ') : []
+        const hintSize = hints.length ? Math.min(...hints.map((h) => fitSize(ctx, h, LABEL.hint * s, maxWidth, 500))) : 0
+        const hintH = hints.length * hintSize * 1.2
+        const total = lines.reduce((sum, line) => sum + line.size * 1.08, 0)
+        const gap = hints.length ? panelH * 0.05 : 0
+        let y = top + (panelH - hintH - total - gap) / 2
+        for (const line of lines) {
+          drawText(ctx, line.text, cx, y + line.size * 0.54, line.size, { code: true })
+          y += line.size * 1.08
+        }
+        y += gap
+        for (const hint of hints) {
+          drawText(ctx, hint, cx, y + hintSize * 0.6, hintSize, { weight: 500, color: theme.muted })
+          y += hintSize * 1.2
+        }
       }
     }
     ctx.restore()
@@ -352,20 +374,13 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
         ctx.fillRect(x, y - cell * (row + 1) * 0.35, Math.min(cell, x1 - x), cell * 0.35)
       }
     }
-    const size = Math.round(0.3 * s)
-    if (size >= 6) {
-      ctx.font = `700 ${size}px ${MONO}`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'bottom'
-      ctx.shadowColor = theme.accent
-      ctx.shadowBlur = 16
-      ctx.fillStyle = theme.accent
-      ctx.fillText('FINISH', (x0 + x1) / 2, y - cell * 1.2)
-    }
+    ctx.shadowColor = theme.accent
+    ctx.shadowBlur = 16
+    drawText(ctx, 'FINISH', (x0 + x1) / 2, y - cell * 1.2, 0.36 * s, { weight: 700, baseline: 'bottom', color: theme.accent })
     ctx.restore()
   }
 
-  /** Redovi kapija i cilj, od najdaljeg ka najbližem (da bliži prekriju dalje). */
+  /** Redovi kapija, cilj, kocke, krhotine i vozilo, od najdaljeg ka najbližem (bliže prekriva dalje). */
   function drawTrack(view) {
     const items = []
     for (const row of view.rows) {
@@ -380,15 +395,25 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     }
     if (final?.kind === 'obstacles') {
       items.push({ z: final.end - view.distance, draw: () => drawFinish(final.end - view.distance) })
+      // Kocka koju će vozilo probiti: prvi sledeći zid, traka u koju vozilo ide.
+      const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
       for (const obstacle of final.obstacles) {
-        const z = obstacle.z - view.distance
-        if (obstacle.resolved === 'hit' || z > FAR || z < -1.2) continue
-        // Upozorenje: prepreka blizu, u traci u koju vozilo ide.
-        const warn = z > 0 && z < 18 && obstacle.lane === view.lane ? 1 - z / 18 : 0
-        const fade = clamp01((FAR - z) / 30) * clamp01(1 + z / 1.2)
-        items.push({ z, draw: () => drawObstacle(ctx, P, obstacle, z, theme, { warn, fade }) })
+        // Kocka počinje na obstacle.z, a vozilo je probija prednjim delom (FRONT).
+        const z = obstacle.z - view.distance + FRONT
+        if (obstacle.resolved === 'smashed' || z > FAR || z < -4) continue
+        const target = next && obstacle.z === next.z && obstacle.lane === view.lane ? 1 : 0
+        // Daleko se pojavljuje postepeno, a kocke pored vozila nestaju čim prođu kameru.
+        const fade = clamp01((FAR - z) / 30) * clamp01((z + 4) / 2.5)
+        items.push({ z, draw: () => drawCube(ctx, P, obstacle, z, theme, { target, fade }) })
       }
     }
+    for (const shard of shards) {
+      const z = shard.z - view.distance
+      if (z < -2 || z > FAR) continue // iza vozila nestaju, da ne preseku kameru
+      items.push({ z, draw: () => drawShard(ctx, P, shard, z, theme) })
+    }
+    const rear = FRONT - view.look.length
+    items.push({ z: rear, draw: () => drawVehicle(view, rear) })
     items.sort((a, b) => b.z - a.z)
     for (const item of items) item.draw()
   }
@@ -407,22 +432,37 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
   /* ---------- vozilo ---------- */
 
-  function drawVehicle(view) {
-    const s = f / CAM_BACK
+  function drawVehicle(view, rear) {
     const since = view.elapsed - view.changedAt
-    drawVehicleArt(ctx, {
+    drawVehicleArt(ctx, P, {
       look: view.look,
       name: view.plate,
-      cx: sxOf(view.x, CAM_BACK),
-      ground: syOf(view.y, CAM_BACK),
-      // Senka ostaje na tlu i bledi sa visinom.
-      shadowY: syOf(0, CAM_BACK),
-      shadowAlpha: clamp01(1 - view.y / 6),
-      s,
-      tilt: reducedMotion ? 0 : Math.max(-0.14, Math.min(0.14, view.vx * 0.035)),
-      bob: reducedMotion || view.y > 0 ? 0 : Math.sin(view.elapsed * 24) * s * 0.004,
+      x: view.x,
+      y: view.y,
+      z: rear,
+      tilt: reducedMotion ? 0 : Math.max(-0.12, Math.min(0.12, view.vx * 0.03)),
+      bob: reducedMotion || view.y > 0 ? 0 : Math.sin(view.elapsed * 24) * 0.006,
       theme,
       pop: reducedMotion ? 0 : clamp01(1 - since / POP_TIME) ** 2,
+    })
+  }
+
+  /** Krhotine: kosi hitac sa gravitacijom, odskok od tla i trenje. */
+  function updateShards(dt) {
+    shards = shards.filter((shard) => {
+      shard.life -= dt
+      if (shard.life <= 0) return false
+      shard.vy -= 16 * dt
+      shard.x += shard.vx * dt
+      shard.y += shard.vy * dt
+      shard.z += shard.vz * dt
+      if (shard.y < shard.size / 2) {
+        shard.y = shard.size / 2
+        shard.vy = Math.abs(shard.vy) * 0.3
+        shard.vx *= 0.6
+        shard.vz *= 0.6
+      }
+      return true
     })
   }
 
@@ -515,7 +555,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
   /** Sredina vozila na ekranu (za efekte) i broj piksela po jedinici na njegovoj dubini. */
   function carPoint(view) {
-    return { x: sxOf(view.x, CAM_BACK), y: syOf(view.y + 0.3, CAM_BACK), s: f / CAM_BACK }
+    const depth = depthOf(FRONT - view.look.length / 2)
+    return { x: sxOf(view.x, depth), y: syOf(view.y + 0.35, depth), s: f / depth }
   }
 
   /* ---------- javni API ---------- */
@@ -534,9 +575,9 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       canvas.height = Math.round(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      // Staza (3 trake + ivice) mora stati u širinu, a vozilo stoji na ~80% visine.
-      f = Math.min(h * 2.45, w * 2.5)
-      horizon = h * 0.8 - (CAM_H * f) / CAM_BACK
+      // Staza (3 trake + ivice) mora stati u širinu, a zadnji deo vozila stoji na ~88% visine.
+      f = CAM_BACK * Math.min(h * 0.3, w * 0.26)
+      horizon = h * 0.88 - (CAM_H * f) / depthOf(-1.1)
     },
 
     /** Tačka sveta (x bočno, z napred od vozila, y visina) u koordinatama prozora. */
@@ -561,22 +602,18 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       if (!reducedMotion) shake = Math.max(shake, 5)
     },
 
-    /** Vozilo je postalo nova klasa (ili je zapečaćeno): talas oko vozila i iskre. */
-    evolve(view, { sealed = false } = {}) {
-      const s = f / CAM_BACK
-      const x = sxOf(view.x, CAM_BACK)
-      const y = syOf(0.3, CAM_BACK)
-      const color = sealed ? CODE_COLORS.keyword : theme.accent
+    /** Vozilo je postalo nova klasa: talas oko vozila i iskre. */
+    evolve(view) {
+      const { x, y, s } = carPoint(view)
+      const color = theme.accent
       rings.push({ x, y, w: 0.8 * s, h: 0.5 * s, age: 0, life: 0.6, spread: 1.4, color })
       rings.push({ x, y, w: 0.8 * s, h: 0.5 * s, age: -0.12, life: 0.7, spread: 2.2, color: '#ffffff' })
-      burst(x, y, sealed ? [color, '#ffffff'] : [theme.from, theme.via, theme.to], 34)
+      burst(x, y, [theme.from, theme.via, theme.to], 34)
     },
 
     /** Poziv metode: kratak talas oko vozila u boji metode (ili ključne reči za base). */
     call(view, gate) {
-      const s = f / CAM_BACK
-      const x = sxOf(view.x, CAM_BACK)
-      const y = syOf(0.25, CAM_BACK)
+      const { x, y, s } = carPoint(view)
       const color = gate.mode === 'base' ? CODE_COLORS.keyword : CODE_COLORS.method
       rings.push({ x, y, w: 0.7 * s, h: 0.4 * s, age: 0, life: 0.45, spread: 1.2, color })
     },
@@ -612,19 +649,43 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     /** Sletanje: prašina sa strana i udarac. */
     land(view) {
       const { x, s } = carPoint(view)
-      const y = syOf(0, CAM_BACK)
+      const y = syOf(0, depthOf(FRONT - view.look.length / 2))
       rings.push({ x, y, w: 1.1 * s, h: 0.2 * s, age: 0, life: 0.5, spread: 1.6, color: theme.fg })
       burst(x, y, [theme.muted, theme.fg, theme.via], 30)
       if (!reducedMotion) shake = Math.max(shake, 12)
     },
 
-    /** Udarac u prepreku: kutija prsne u crvene komade, ekran bljesne crveno. */
-    hit(view) {
+    /**
+     * Vozilo je probilo kocku: kocka se raspadne na manje kocke koje odlete napred i
+     * u stranu, pa padnu na stazu i ostanu iza vozila. Ekran kratko bljesne crveno.
+     */
+    smash(view, obstacle) {
+      const n = reducedMotion ? 2 : lite ? 2 : 3
+      const piece = CUBE / n
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          for (let k = 0; k < n; k++) {
+            const ox = (i + 0.5) / n - 0.5
+            const oy = (j + 0.5) / n
+            shards.push({
+              x: obstacle.lane + ox * CUBE,
+              y: oy * CUBE,
+              z: obstacle.z + FRONT + ((k + 0.5) / n) * CUBE,
+              vx: ox * 3.5 + (Math.random() - 0.5) * 1.6,
+              vy: 1.2 + oy * 2.2 + Math.random() * 1.6,
+              vz: view.speed * (1.05 + Math.random() * 0.35),
+              size: piece * (0.45 + Math.random() * 0.3),
+              tone: -0.6 + Math.random() * 0.5,
+              life: 1.6 + Math.random() * 0.6,
+            })
+          }
+        }
+      }
       const { x, y, s } = carPoint(view)
-      rings.push({ x, y, w: 0.8 * s, h: 0.6 * s, age: 0, life: 0.45, spread: 1.4, color: theme.danger })
-      burst(x, y - 0.3 * s, [theme.danger, '#ffd7dc', theme.panel], 34)
+      rings.push({ x, y: y - 0.2 * s, w: 0.9 * s, h: 0.7 * s, age: 0, life: 0.4, spread: 1.3, color: theme.danger })
+      burst(x, y - 0.3 * s, [theme.danger, '#ffd7dc', '#ffffff'], 18)
       flashColor = theme.danger
-      flash = reducedMotion ? 0 : 1
+      flash = reducedMotion ? 0 : 0.7
     },
 
     /** Vozilo je uništeno: velika eksplozija. */
@@ -650,7 +711,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     draw(view, dt) {
       if (width <= 0 || height <= 0) return
       // Kamera prati vozilo uvis: vozilo se na ekranu podigne najviše malo, dalje "pada" tlo.
-      camH = CAM_H + Math.max(0, view.y - 0.7)
+      camH = CAM_H + Math.max(0, view.y - 0.9)
       camX = reducedMotion ? view.x * 0.55 : camX + (view.x * 0.55 - camX) * Math.min(1, dt * 6)
 
       let sx = 0
@@ -665,8 +726,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       drawGround(view)
       updateStreaks(view, dt)
       drawRoad(view)
+      updateShards(dt)
       drawTrack(view)
-      drawVehicle(view)
       drawEffects(dt)
       drawFinalHud(ctx, view, theme, width)
     },

@@ -22,11 +22,9 @@ export const OVERRIDABLE = [
 
 export const STAT_NAMES = {
   speed: 'Speed',
-  handling: 'Handling',
   armor: 'Armor',
   mass: 'Mass',
   fuel: 'Fuel',
-  lift: 'Lift',
 }
 const I = '    '
 
@@ -50,7 +48,7 @@ const deltaLines = (delta = {}, indent, member) =>
   }))
 
 function rootSource(config, chain) {
-  const { launchK, launchMass, launchLift, durabilityMass } = config.formulas
+  const { launchK, launchMass, durabilityMass } = config.formulas
   const own = config.vehicles.Vehicle
   const overridden = (prop) => chain.some((type) => overrides(type, prop))
   const lines = [
@@ -59,8 +57,7 @@ function rootSource(config, chain) {
     ...Object.entries(STAT_NAMES).map(([key, name]) => ({ text: `${I}public float ${name} = ${csFloat(own.stats[key] ?? 0)};` })),
     { text: '' },
     { text: `${I}public virtual float LaunchPower`, gutter: overridden('launchPower') ? 'overridden' : null, member: 'LaunchPower' },
-    { text: `${I}${I}=> Speed * ${csFloat(launchK)} / (Mass + ${csFloat(launchMass)})`, member: 'LaunchPower' },
-    { text: `${I}${I} + Lift * ${csFloat(launchLift)};`, member: 'LaunchPower' },
+    { text: `${I}${I}=> Speed * ${csFloat(launchK)} / (Mass + ${csFloat(launchMass)});`, member: 'LaunchPower' },
     { text: `${I}public virtual float Durability`, gutter: overridden('durability') ? 'overridden' : null, member: 'Durability' },
     { text: `${I}${I}=> Armor + Mass * ${csFloat(durabilityMass)};`, member: 'Durability' },
   ]
@@ -78,19 +75,12 @@ function rootSource(config, chain) {
   return lines
 }
 
-function derivedSource(type, config, { sealedByGate }) {
+function derivedSource(type, config) {
   const own = config.vehicles[type.id]
-  const sealed = type.sealed || sealedByGate
   const lines = [
-    { text: `public ${sealed ? 'sealed ' : ''}class ${type.id} : ${parentOf(type).id}`, gutter: 'inherits' },
+    { text: `public ${type.sealed ? 'sealed ' : ''}class ${type.id} : ${parentOf(type).id}`, gutter: 'inherits' },
     { text: '{' },
   ]
-  if (sealedByGate) {
-    const bonus = Object.entries(config.sealedBonus)
-      .map(([key, value]) => `${STAT_NAMES[key]} +${value}`)
-      .join(', ')
-    lines.push({ text: `${I}// sealed: JIT devirtualizuje pozive` }, { text: `${I}// ${bonus}` })
-  }
   lines.push(
     { text: `${I}public ${type.id}() : base()` },
     { text: `${I}{` },
@@ -126,7 +116,7 @@ function derivedSource(type, config, { sealedByGate }) {
 export function classSource(type, vehicle) {
   const chain = chainOf(vehicle.type)
   if (type === ROOT) return rootSource(vehicle.config, chain)
-  return derivedSource(type, vehicle.config, { sealedByGate: vehicle.sealedByGate && type === vehicle.type })
+  return derivedSource(type, vehicle.config)
 }
 
 const round = (value) => Math.round(value * 10) / 10
@@ -135,11 +125,9 @@ const round = (value) => Math.round(value * 10) / 10
 export function statsOf(vehicle) {
   return {
     speed: round(vehicle.speed),
-    handling: round(vehicle.handling),
     armor: round(vehicle.armor),
     mass: round(vehicle.mass),
     fuel: round(vehicle.fuel),
-    lift: round(vehicle.lift),
     launchPower: round(vehicle.launchPower),
     durability: round(vehicle.durability),
   }

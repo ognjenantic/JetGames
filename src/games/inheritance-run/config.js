@@ -12,14 +12,17 @@ export const CONFIG = {
     accel: 1.6, // koliko brzo stvarna brzina sustiže brzinu klase (eksponencijalno, 1/s)
     maxSpeed: 30, // najveća brzina vožnje (statistika Speed sme biti veća: važi za rampu)
     minSpeed: 14, // najmanja brzina vožnje, da i spora vozila stignu do završne faze u 60 s
+    handling: 9, // brzina promene trake (1/s), ista za sva vozila
   },
 
   track: {
     firstRow: 60, // na kojoj udaljenosti od starta je prvi red kapija
-    rowSpacing: 60, // razmak između dva reda kapija (sledeći red se pojavi tek posle izbora)
+    rowSpacing: 66, // razmak između dva reda kapija (sledeći red se pojavi tek posle izbora)
     runOut: 40, // od poslednjeg reda do cilja
-    // Redosled redova. Red nasleđivanja koji nije moguć (klasa je sealed ili list) postaje red metoda.
-    schedule: ['inheritance', 'method', 'inheritance', 'method', 'inheritance', 'method'],
+    // Broj redova po vrsti. Prvi red je uvek nasleđivanje, a redovi metoda se svake
+    // partije ubacuju na nasumična mesta (gatePhase.js). Red nasleđivanja koji nije moguć
+    // (klasa je sealed ili list stabla) postaje red metoda.
+    rows: { inheritance: 3, method: 2 },
     // Kad trenutna klasa sama override-uje neku metodu, red metoda sa ovom verovatnoćom nudi
     // par `override X()` / `base.X()` (+ jednu drugu metodu).
     overridePairChance: 0.65,
@@ -33,61 +36,52 @@ export const CONFIG = {
    *   methods     šta rade njeni override-i metoda (posle base poziva, ako ga ima)
    *   launch / durability  množioci u override-u tog svojstva (samo gde postoji override)
    *
-   * speed: brzina napred (jedinica/s) · handling: brzina promene trake · armor: oklop
-   * mass: masa (t) · fuel: gorivo (troši se u završnoj fazi) · lift: odraz sa rampe
+   * speed: brzina napred (jedinica/s) · armor: oklop · mass: masa (t)
+   * fuel: gorivo (boost u letu, dužina staze sa preprekama)
    */
   vehicles: {
     Vehicle: {
-      stats: { speed: 12, handling: 7, armor: 1, mass: 1, fuel: 4, lift: 0 },
+      stats: { speed: 12, armor: 1, mass: 1, fuel: 4 },
       methods: {
         speedUp: { speed: 2, fuel: -1 },
-        slowDown: { speed: -2, handling: 2 },
-        turbo: { speed: 5, handling: -2, fuel: -2 },
-        brake: { speed: -3, handling: 1, armor: 1 },
-        jump: { lift: 2, armor: -1 },
+        turbo: { speed: 5, armor: -1, fuel: -2 },
         addArmor: { armor: 2, mass: 0.4, speed: -1 },
         refuel: { fuel: 3, mass: 0.2 },
       },
     },
 
-    Bike: { stats: { speed: 2, handling: 4, armor: -1, mass: -0.6 }, methods: { jump: { lift: 1 } } },
-    Motorcycle: { stats: { speed: 4, handling: 1, armor: 1, mass: 0.2 }, methods: { turbo: { speed: 2, handling: -1 } } },
-    SuperBike: { stats: { speed: 5, handling: -1 }, methods: { speedUp: { speed: 2 } } },
-    Chopper: { stats: { speed: 1, handling: -2, armor: 2, mass: 0.3 }, durability: 1.3, methods: { addArmor: { armor: 1, mass: 0.2 } } },
-    Bmx: { stats: { speed: -1, handling: 3, mass: -0.2 }, launch: 1.5, methods: { jump: { lift: 2, armor: -1 } } },
+    Bike: { stats: { speed: 2, armor: -1, mass: -0.6 }, methods: { speedUp: { speed: 1 } } },
+    Motorcycle: { stats: { speed: 4, armor: 1, mass: 0.2 }, methods: { turbo: { speed: 2 } } },
+    SuperBike: { stats: { speed: 5 }, methods: { speedUp: { speed: 2 } } },
+    Chopper: { stats: { speed: 1, armor: 2, mass: 0.3 }, durability: 1.3, methods: { addArmor: { armor: 1, mass: 0.2 } } },
+    Bmx: { stats: { speed: -1, mass: -0.2 }, launch: 1.5, methods: { speedUp: { speed: 2 } } }, // bez base: pedale ne troše gorivo
 
-    Car: { stats: { speed: 3, handling: 1, armor: 2, mass: 0.4 }, methods: { brake: { armor: 1 } } },
-    SportsCar: { stats: { speed: 4, handling: 2, armor: -1, mass: -0.2 }, methods: { speedUp: { speed: 2, fuel: -1 } } },
-    RaceCar: { stats: { speed: 5, handling: 1, armor: -1 }, launch: 1.25, methods: { turbo: { speed: 3, armor: -1 } } },
-    DragRacer: { stats: { speed: 8, handling: -4 }, methods: { turbo: {} } }, // override zove base.Turbo() dvaput (nitro)
+    Car: { stats: { speed: 3, armor: 2, mass: 0.4 }, methods: { addArmor: { armor: 1 } } },
+    SportsCar: { stats: { speed: 4, armor: -1, mass: -0.2 }, methods: { speedUp: { speed: 2, fuel: -1 } } },
+    RaceCar: { stats: { speed: 5, armor: -1 }, launch: 1.25, methods: { turbo: { speed: 3, armor: -1 } } },
+    DragRacer: { stats: { speed: 8 }, methods: { turbo: {} } }, // override zove base.Turbo() dvaput (nitro)
     Van: { stats: { speed: -2, armor: 3, mass: 0.8 }, durability: 1.3, methods: { refuel: { fuel: 3 } } },
-    OffRoadCar: { stats: { speed: 1, handling: -1, armor: 2, mass: 0.4 }, methods: { jump: { armor: 1 } } },
-    RallyCar: { stats: { speed: 3, handling: 3 }, methods: { slowDown: { handling: 4, speed: -1 } } }, // bez base: ne gubi brzinu
-    DuneBuggy: { stats: { speed: 2, armor: -1, mass: -0.5 }, launch: 1.3, methods: { jump: { lift: 2 } } },
+    OffRoadCar: { stats: { speed: 1, armor: 2, mass: 0.4 }, methods: { addArmor: { armor: 1, mass: 0.2 } } },
+    RallyCar: { stats: { speed: 3 }, methods: { turbo: { speed: 4, fuel: -1 } } }, // bez base: ne gubi oklop
+    DuneBuggy: { stats: { speed: 2, armor: -1, mass: -0.5 }, launch: 1.3, methods: { turbo: { speed: 2 } } },
 
-    Truck: { stats: { speed: -1, handling: -3, armor: 5, mass: 2 }, methods: { turbo: { speed: 2, armor: 1, fuel: -3 }, addArmor: { armor: 1 } } }, // turbo bez base: dizel
-    MonsterTruck: { stats: { speed: 2, armor: 3, mass: 0.5 }, launch: 1.2, methods: { jump: { lift: 3 } } },
+    Truck: { stats: { speed: -1, armor: 5, mass: 2 }, methods: { turbo: { speed: 2, armor: 1, fuel: -3 }, addArmor: { armor: 1 } } }, // turbo bez base: dizel
+    MonsterTruck: { stats: { speed: 2, armor: 3, mass: 0.5 }, launch: 1.2, methods: { speedUp: { speed: 2 } } },
     Tanker: { stats: { speed: -1, armor: 4, mass: 2 }, durability: 1.4, methods: { refuel: { fuel: 8, mass: 1 } } }, // bez base: puna cisterna
   },
 
   /** Najmanje vrednosti statistika, da ni najgora kombinacija ne stane u mestu. */
-  minStats: { speed: 7, handling: 3, armor: 0, mass: 0.2, fuel: 0, lift: 0 },
+  minStats: { speed: 7, armor: 0, mass: 0.2, fuel: 0 },
 
   /** Najveće vrednosti za trake u code panelu (samo prikaz). */
-  maxStats: { speed: 36, handling: 18, armor: 18, mass: 7, fuel: 20, lift: 12, launchPower: 50, durability: 60 },
+  maxStats: { speed: 36, armor: 18, mass: 7, fuel: 20, launchPower: 50, durability: 60 },
 
   /*
    * Izvedena svojstva (virtual u Vehicle, neke klase ih override-uju):
-   *   LaunchPower = Speed * launchK / (Mass + launchMass) + Lift * launchLift   lako i brzo leti daleko
-   *   Durability  = Armor + Mass * durabilityMass                              teško i oklopljeno izdrži
+   *   LaunchPower = Speed * launchK / (Mass + launchMass)   lako i brzo leti daleko
+   *   Durability  = Armor + Mass * durabilityMass            teško i oklopljeno izdrži
    */
-  formulas: { launchK: 2, launchMass: 1, launchLift: 0.8, durabilityMass: 2 },
-
-  /*
-   * Kapija `sealed`: klasa se proglašava zapečaćenom. Nema daljeg nasleđivanja, ali JIT
-   * može da devirtualizuje pozive, pa vozilo odmah dobija mali bonus.
-   */
-  sealedBonus: { speed: 1, handling: 1 },
+  formulas: { launchK: 2.4, launchMass: 1, durabilityMass: 2 },
 
   /*
    * Završna faza. Posle poslednjeg reda iz rasporeda dolazi račvanje: levo `Launch()`
@@ -104,30 +98,31 @@ export const CONFIG = {
       // Brzina odlaska sa rampe = speedK * √LaunchPower: raste sa snagom, ali ne eksplodira
       // (daljina leta raste sa kvadratom brzine).
       speedK: 8,
-      baseAngle: 26, // stepeni
-      liftAngle: 2.5, // stepeni po jedinici Lift-a
-      maxAngle: 45,
+      angle: 30, // ugao odlaska (stepeni)
       gravity: 14,
       boost: { vy: 1.8, vx: 1.2, cooldown: 0.4, max: 5 }, // boost u vazduhu troši 1 Fuel, najviše `max` po letu
       skidFriction: 2.2, // usporavanje posle sletanja (1/s)
       markerEvery: 10, // oznake daljine na stazi (m)
     },
 
+    /*
+     * OBSTACLES: zidovi od kocki preko cele staze, ne mogu se zaobići. Vozilo probija
+     * kocku u svojoj traci; skretanjem bira koju (slabiji izuzetak odnosi manje HP-a).
+     */
     course: {
-      approach: 30, // od račvanja do prve prepreke
-      base: 120, // dužina staze sa preprekama bez goriva
-      perFuel: 22, // svaka jedinica Fuel produži stazu
-      maxLength: 240,
-      rowSpacing: 16, // razmak redova prepreka
-      doubleChance: [0.15, 0.6], // verovatnoća da red blokira dve trake (na početku, na kraju staze)
-      baseHp: 4, // HP = baseHp + Durability
-      hitWidth: 0.62, // bočno rastojanje centara ispod kog je udarac
-      // Prepreke su C# izuzeci; jači izuzetak odnosi više HP-a.
+      approach: 30, // od račvanja do prvog zida
+      base: 96, // dužina staze bez goriva
+      perFuel: 12, // svaka jedinica Fuel produži stazu
+      maxLength: 200,
+      rowSpacing: 18, // razmak zidova
+      baseHp: 6, // HP = baseHp + Durability
+      knock: 0.3, // deo brzine koji vozilo izgubi pri probijanju
+      // Kocke su C# izuzeci; jači izuzetak odnosi više HP-a.
       types: [
-        { id: 'NullReferenceException', damage: 3, weight: 4 },
-        { id: 'IndexOutOfRangeException', damage: 4, weight: 3 },
-        { id: 'InvalidCastException', damage: 5, weight: 2 },
-        { id: 'StackOverflowException', damage: 8, weight: 1 },
+        { id: 'NullReferenceException', damage: 2, weight: 4 },
+        { id: 'IndexOutOfRangeException', damage: 3, weight: 3 },
+        { id: 'InvalidCastException', damage: 4, weight: 2 },
+        { id: 'StackOverflowException', damage: 6, weight: 1 },
       ],
     },
   },
@@ -136,13 +131,12 @@ export const CONFIG = {
   scoring: {
     // Nasleđivanje: base + perTier * nivo nove klase (Car 100, SportsCar 150, RaceCar 200).
     inherit: { base: 50, perTier: 50 },
-    sealed: 60, // kapija `sealed`
     // Poziv metode po vrsti kapije: base.X() i override X() su "teži" izbor od običnog poziva.
     call: { virtual: 25, override: 40, base: 35 },
     // Množilac završne faze raste sa nivoom klase: 1 + perTier * nivo (Vehicle x1, nivo 3 x1.75).
     build: { perTier: 0.25 },
     launch: { perMeter: 4, perHeight: 8 }, // po metru daljine i po metru najveće visine
-    obstacles: { perDodge: 20, clear: 150, perHp: 10 }, // izbegnuta prepreka, cilj, preostali HP na cilju
+    obstacles: { perSmash: 25, clear: 150, perHp: 10 }, // probijena kocka, cilj, preostali HP na cilju
     fit: 100, // završna faza je ona koju statistike preporučuju (i Auto())
   },
 }

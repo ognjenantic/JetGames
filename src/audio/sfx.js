@@ -438,13 +438,6 @@ export const SOUNDS = {
       k.tone({ freq: k.note((base ? 5 : 7) - i * 2, 0), type: 'pulse', duty: 0.25, gain: 0.05, decay: 0.09, filter: 3600 }, 0.02 + i * 0.07)
     }
   },
-  // Klasa je zapečaćena: metalni "klik" brave i kratak niski ton.
-  seal: (k) => {
-    k.noise({ freq: 3800, q: 6, gain: 0.07, decay: 0.03 })
-    k.noise({ freq: 2600, q: 6, gain: 0.06, decay: 0.04 }, 0.07)
-    k.tone({ freq: k.note(0, -1), type: 'square', filter: 1200, gain: 0.05, decay: 0.3 }, 0.08)
-    k.tone({ freq: k.note(4), type: 'triangle', gain: 0.04, decay: 0.4, space: 0.3 }, 0.12)
-  },
   // Račvanje ka završnoj fazi: dva tona koja se razilaze, pa akord.
   fork: (k) => {
     k.tone({ freq: k.note(0), to: k.note(3), glide: 0.2, type: 'pulse', duty: 0.25, gain: 0.04, decay: 0.25, filter: 3000 })
@@ -469,15 +462,17 @@ export const SOUNDS = {
     k.tone({ freq: 120, to: 35, glide: 0.25, gain: 0.26, decay: 0.35 })
     k.noise({ filter: 'lowpass', freq: 1800, to: 200, glide: 0.4, gain: 0.12, decay: 0.5 })
   },
-  // Izbegnuta prepreka: vazduh koji prođe pored.
-  dodge: (k, { step = 0 } = {}) => {
-    k.noise({ filter: 'bandpass', freq: 2200, to: 800, glide: 0.15, q: 2, gain: 0.04, decay: 0.14 })
-    k.tone({ freq: k.note(step, 1), type: 'pulse', duty: 0.25, gain: 0.025, decay: 0.08, filter: 3200 })
+  // Probijena kocka: tresak drveta i stakla, tup udarac (jači izuzetak = dublji), ton se penje sa nizom.
+  smash: (k, { step = 0, damage = 2 } = {}) => {
+    k.noise({ filter: 'bandpass', freq: 2600, to: 500, glide: 0.18, q: 0.9, gain: 0.11, decay: 0.2 })
+    k.noise({ filter: 'highpass', freq: 4500, gain: 0.04, decay: 0.09 }, 0.03)
+    k.tone({ freq: 150 - damage * 12, to: 40, glide: 0.2, gain: 0.22, decay: 0.26 })
+    k.tone({ freq: k.note(step, 1), type: 'pulse', duty: 0.25, gain: 0.03, decay: 0.1, filter: 3200 }, 0.05)
   },
 }
 
 // Najkraći razmak između dva ista zvuka (s): brza paljba ne sme da se pretvori u šum.
-const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03, lane: 0.04, dodge: 0.03, marker: 0.05 }
+const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03, lane: 0.04, smash: 0.03, marker: 0.05 }
 const lastPlayed = {}
 
 function kit(a) {

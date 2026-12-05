@@ -1,15 +1,14 @@
 /*
  * Obračun skora Inheritance Run-a. Brojevi su u config.scoring, ovde su formule.
  *
- *   skor = Σ nasleđivanje + sealed + Σ pozivi metoda
+ *   skor = Σ nasleđivanje + Σ pozivi metoda
  *        + završna faza × build množilac + bonus za izbor faze
  *
  *   nasleđivanje      inherit.base + inherit.perTier × nivo nove klase
- *   sealed            sealed
  *   poziv metode      call[mode]          (virtual / override / base)
  *   build množilac    1 + build.perTier × nivo klase na račvanju
  *   LAUNCH            (daljina × launch.perMeter + visina × launch.perHeight) × build
- *   OBSTACLES         svaka izbegnuta prepreka obstacles.perDodge × build,
+ *   OBSTACLES         svaka probijena kocka obstacles.perSmash × build,
  *                     cilj (obstacles.clear + preostali HP × obstacles.perHp) × build
  *   izbor faze        fit, ako je faza ona koju statistike preporučuju (Auto() uvek jeste)
  *
@@ -23,7 +22,6 @@
 /** Kategorije pregleda, redom kojim se prikazuju. */
 export const CATEGORIES = [
   { id: 'inherit', label: 'Nasleđivanje' },
-  { id: 'sealed', label: 'sealed' },
   { id: 'methods', label: 'Pozivi metoda' },
   { id: 'final', label: 'Završna faza' },
   { id: 'fit', label: 'Izbor faze' },
@@ -34,7 +32,7 @@ export const callPoints = (mode, S) => S.call[mode] ?? S.call.virtual
 export const buildMultiplier = (tier, S) => 1 + S.build.perTier * tier
 export const launchPoints = ({ meters, height }, multiplier, S) =>
   Math.round((Math.max(0, meters) * S.launch.perMeter + height * S.launch.perHeight) * multiplier)
-export const dodgePoints = (count, multiplier, S) => Math.round(S.obstacles.perDodge * count * multiplier)
+export const smashPoints = (multiplier, S) => Math.round(S.obstacles.perSmash * multiplier)
 export const clearPoints = (hp, multiplier, S) => Math.round((S.obstacles.clear + hp * S.obstacles.perHp) * multiplier)
 
 /**

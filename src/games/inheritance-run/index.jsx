@@ -11,9 +11,9 @@ import {
   callPoints,
   clearPoints,
   createLedger,
-  dodgePoints,
   inheritPoints,
   launchPoints,
+  smashPoints,
 } from './scoring/score.js'
 import CodePanel from './ui/CodePanel.jsx'
 import { describeChange } from './vehicles/codegen.js'
@@ -29,10 +29,10 @@ const MAX_TIER = 3
  * (nasleđivanje, pozivi metoda), a na kraju vozilo ide na rampu ili kroz prepreke.
  *
  * Prava hijerarhija klasa (vehicles/), redovi nasleđivanja koji nude samo izvedene
- * klase trenutne klase (+ `sealed`), redovi metoda (virtual, `override X()`, `base.X()`)
+ * klase trenutne klase (slobodne trake su metode), redovi metoda (virtual, `override X()`, `base.X()`)
  * i code panel sa C# prikazom klase, okvirima poziva i statistikama. Posle poslednjeg reda
  * račvanje bira završnu fazu: LAUNCH (rampa, let, boost u vazduhu) ili OBSTACLES
- * (prepreke-izuzeci, HP iz Durability-ja).
+ * (zidovi kocki-izuzetaka koji se probijaju, HP iz Durability-ja).
  * Logika je u run/, kapije u gates/, crtanje u render/, skor u scoring/, sve balans
  * vrednosti u config.js. Kako se dodaje klasa vozila ili kapija: README.md.
  */
@@ -59,7 +59,7 @@ export default function InheritanceRun({ session, product }) {
     let frame
     let last = performance.now()
     let finishTimer
-    let dodged = 0 // izbegnute prepreke zaredom (za zvuk)
+    let smashed = 0 // probijene kocke zaredom (za zvuk)
 
     const running = () => session.getState().status === 'running'
     const refreshPanel = (call = null) =>
@@ -101,13 +101,6 @@ export default function InheritanceRun({ session, product }) {
             refreshPanel()
             break
           }
-          case 'seal':
-            award('sealed', S.sealed, `sealed class ${event.id}`)
-            popup('sealed', 'accent', { variant: 'terminal', sub: 'nema daljeg nasleđivanja' })
-            renderer.evolve(run.view(), { sealed: true })
-            sfx.play('seal')
-            refreshPanel()
-            break
           case 'call': {
             const { gate, frames } = event
             // Lanac izvršenih implementacija, npr. "RaceCar.Turbo → Vehicle.Turbo".
@@ -122,7 +115,7 @@ export default function InheritanceRun({ session, product }) {
             const launch = event.phase === 'launch'
             const prop = launch ? 'LaunchPower' : 'Durability'
             const matched = event.phase === event.recommended
-            announce(launch ? 'LAUNCH' : 'OBSTACLES', launch ? 'Space / ↑ / tap u letu = boost' : 'izbegni izuzetke ← →')
+            announce(launch ? 'LAUNCH' : 'OBSTACLES', launch ? 'Space / ↑ / tap u letu = boost' : 'probij zidove · ← → bira kocku')
             const value = `${prop} = ${(launch ? run.vehicle().launchPower : run.vehicle().durability).toFixed(1)}`
             if (matched) award('fit', S.fit, `dobar izbor · ${value}`)
             else popup('protiv statistika', 'danger', { at: overCar(), variant: 'terminal', sub: value })
@@ -152,23 +145,14 @@ export default function InheritanceRun({ session, product }) {
             award('final', points, `${event.meters} m · visina ${event.height} m · x${multiplier}`)
             break
           }
-          case 'dodge': {
-            // Više prepreka istog reda daje jednu oznaku (inače bi se preklopile).
-            const row = events.filter((e) => e.type === 'dodge' && e.obstacle.z === event.obstacle.z)
-            if (row[0] !== event) break
-            dodged++
-            const names = row.map((e) => e.obstacle.type.id.replace(/Exception$/, '')).join(' | ')
-            award('final', dodgePoints(row.length, multiplier, S), `catch (${names}Exception)`)
-            sfx.play('dodge', { step: dodged })
+          case 'smash': {
+            smashed++
+            award('final', smashPoints(multiplier, S), `catch (${event.obstacle.type.id}) · −${event.damage} HP`)
+            renderer.smash(run.view(), event.obstacle)
+            fx('shake', { tone: 'danger', strength: 3 + event.damage })
+            sfx.play('smash', { step: smashed, damage: event.damage })
             break
           }
-          case 'hit':
-            dodged = 0
-            popup(`−${event.damage} HP`, 'danger', { at: overCar(), sub: `throw new ${event.obstacle.type.id}()` })
-            renderer.hit(run.view())
-            fx('shake', { tone: 'danger', strength: 7 })
-            sfx.play('crash')
-            break
           case 'wreck':
             announce('UNHANDLED', 'vozilo je uništeno', 'danger')
             renderer.wreck(run.view())

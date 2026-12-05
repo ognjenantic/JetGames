@@ -79,10 +79,10 @@ function FinalPhase({ final }) {
     <Section title="Obstacles()" aside={final.cleared ? 'cilj' : final.wrecked ? 'uništeno' : `${final.progress}%`}>
       <StatGrid
         stats={[
-          { label: 'Izbegnuto', value: final.passed, tone: 'accent' },
-          { label: 'Udarci', value: final.hits },
+          { label: 'Probijeno', value: final.smashed ?? 0, tone: 'accent' },
           { label: 'HP', value: final.hp, unit: `/${final.maxHp}` },
           { label: 'Staza', value: final.progress, unit: '%' },
+          { label: 'Dužina', value: final.length ?? 0, unit: ' m' },
         ]}
       />
       {damage.length > 0 && (

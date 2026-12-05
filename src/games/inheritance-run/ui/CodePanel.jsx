@@ -15,11 +15,9 @@ import { CODE_COLORS, tokenize } from '../render/syntax.js'
 
 const STAT_ROWS = [
   { key: 'speed', label: 'Speed' },
-  { key: 'handling', label: 'Handling' },
   { key: 'armor', label: 'Armor' },
   { key: 'mass', label: 'Mass' },
   { key: 'fuel', label: 'Fuel' },
-  { key: 'lift', label: 'Lift' },
   { key: 'launchPower', label: 'LaunchPower', derived: true },
   { key: 'durability', label: 'Durability', derived: true },
 ]

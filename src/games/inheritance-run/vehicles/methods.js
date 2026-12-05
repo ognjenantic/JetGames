@@ -4,10 +4,7 @@
  */
 export const METHODS = [
   { js: 'speedUp', cs: 'SpeedUp' },
-  { js: 'slowDown', cs: 'SlowDown' },
   { js: 'turbo', cs: 'Turbo' },
-  { js: 'brake', cs: 'Brake' },
-  { js: 'jump', cs: 'Jump' },
   { js: 'addArmor', cs: 'AddArmor' },
   { js: 'refuel', cs: 'Refuel' },
 ]

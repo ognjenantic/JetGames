@@ -1,11 +1,13 @@
 /*
- * Crtanje završne faze na stazi: rampa i oznake daljine (LAUNCH) i prepreke (OBSTACLES).
+ * Crtanje završne faze na stazi: rampa i oznake daljine (LAUNCH) i kocke-prepreke (OBSTACLES).
  * Koristi projekciju renderer-a (`P`: depthOf, sxOf, syOf, f, konstante kamere), pa ne
  * zna ništa o veličini canvasa. Samo čita view, ne menja stanje igre.
  */
 
-const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
-const BOX = { half: 0.38, height: 0.62, depth: 0.5 } // prepreka (jedinice staze)
+import { box, createView, shade } from './solid.js'
+import { MONO, drawText } from './text.js'
+
+export const CUBE = 0.82 // ivica kocke-prepreke (jedinice staze)
 
 function rgb(hex6) {
   const value = parseInt(hex6.slice(1), 16)
@@ -78,16 +80,11 @@ export function drawRamp(ctx, P, view, theme) {
   ctx.stroke()
   ctx.restore()
 
-  const size = Math.round((0.32 * P.f) / d1)
-  if (size >= 8 && view.final.mode === 'approach') {
+  if (view.final.mode === 'approach') {
     ctx.save()
-    ctx.font = `700 ${size}px ${MONO}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'bottom'
     ctx.shadowColor = theme.accent
     ctx.shadowBlur = 16
-    ctx.fillStyle = theme.accent
-    ctx.fillText('LAUNCH', P.sxOf(0, d1), P.syOf(ramp.height + 0.5, d1))
+    drawText(ctx, 'LAUNCH', P.sxOf(0, d1), P.syOf(ramp.height + 0.5, d1), (0.42 * P.f) / d1, { weight: 700, baseline: 'bottom', color: theme.accent })
     ctx.restore()
   }
 }
@@ -112,77 +109,62 @@ export function drawMarkers(ctx, P, view, theme) {
     ctx.moveTo(P.sxOf(-P.ROAD_HALF, d), y)
     ctx.lineTo(P.sxOf(P.ROAD_HALF, d), y)
     ctx.stroke()
-    const size = Math.round(((major ? 0.34 : 0.22) * P.f) / d)
-    if (size >= 7) {
-      ctx.font = `${major ? 700 : 500} ${size}px ${MONO}`
-      ctx.textAlign = 'right'
-      ctx.textBaseline = 'bottom'
-      ctx.fillStyle = major ? theme.accent : alpha(theme.fg, 0.6)
-      ctx.fillText(`${m} m`, P.sxOf(-P.ROAD_HALF - 0.15, d), y)
-    }
+    drawText(ctx, `${m} m`, P.sxOf(-P.ROAD_HALF - 0.15, d), y, ((major ? 0.4 : 0.28) * P.f) / d, {
+      weight: major ? 700 : 500,
+      align: 'right',
+      baseline: 'bottom',
+      color: major ? theme.accent : alpha(theme.fg, 0.6),
+    })
     ctx.restore()
   }
 }
 
 /**
- * Prepreka: kutija sa imenom izuzetka (prednja strana + gornja ploha). `warn` (0..1)
- * je upozorenje kad je prepreka blizu, u traci vozila.
+ * Prepreka: 3D kocka (C# izuzetak) u traci. Na strani okrenutoj vozilu je ime izuzetka
+ * i koliko HP-a odnosi. `target` (0..1): kocka koju će vozilo probiti (u njegovoj traci,
+ * u sledećem zidu) jače sija.
  */
-export function drawObstacle(ctx, P, obstacle, z, theme, { warn = 0, fade = 1 } = {}) {
-  const d = P.depthOf(z)
-  const dBack = P.depthOf(z + BOX.depth)
-  const x0 = P.sxOf(obstacle.lane - BOX.half, d)
-  const x1 = P.sxOf(obstacle.lane + BOX.half, d)
-  const yTop = P.syOf(BOX.height, d)
-  const yBottom = P.syOf(0, d)
-  const s = P.f / d
-
+export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = {}) {
+  const half = CUBE / 2
+  const v = createView(P, obstacle.lane, 0, z)
+  // Jači izuzetak je tamniji i crveniji.
+  const heat = Math.min(1, (obstacle.type.damage - 2) / 4)
+  const face = shade(theme.danger, -0.55 + heat * 0.25)
   ctx.save()
   ctx.globalAlpha = fade
-
-  // Gornja ploha (vidi se odozgo, jer je kamera iznad).
-  ctx.fillStyle = alpha(theme.danger, 0.35)
-  ctx.beginPath()
-  ctx.moveTo(x0, yTop)
-  ctx.lineTo(P.sxOf(obstacle.lane - BOX.half, dBack), P.syOf(BOX.height, dBack))
-  ctx.lineTo(P.sxOf(obstacle.lane + BOX.half, dBack), P.syOf(BOX.height, dBack))
-  ctx.lineTo(x1, yTop)
-  ctx.closePath()
-  ctx.fill()
-
-  // Prednja strana.
-  const front = ctx.createLinearGradient(0, yTop, 0, yBottom)
-  front.addColorStop(0, alpha(theme.danger, 0.4))
-  front.addColorStop(1, alpha(theme.panel, 0.96))
-  ctx.fillStyle = front
   ctx.shadowColor = theme.danger
-  ctx.shadowBlur = 8 + warn * 18
-  ctx.fillRect(x0, yTop, x1 - x0, yBottom - yTop)
+  ctx.shadowBlur = 6 + target * 22
+  const quad = box(ctx, v, { x0: -half, x1: half, y0: 0, y1: CUBE, z0: 0, z1: CUBE }, {
+    rear: [face, alpha(theme.danger, 0.12 + target * 0.18)],
+    top: shade(theme.danger, -0.25 + heat * 0.2),
+    side: shade(theme.danger, -0.72),
+    stroke: alpha(theme.danger, 0.75 + target * 0.25),
+    lineWidth: Math.max(1, v.scale(0) * (0.012 + target * 0.012)),
+  })
   ctx.shadowBlur = 0
-  ctx.strokeStyle = alpha(theme.danger, 0.7 + warn * 0.3)
-  ctx.lineWidth = Math.max(1, s * (0.012 + warn * 0.012))
-  ctx.strokeRect(x0, yTop, x1 - x0, yBottom - yTop)
 
-  // Ime izuzetka u dva reda ("NullReference" / "Exception"), smanjeno da stane.
-  const name = obstacle.type.id.replace(/Exception$/, '')
-  const size = Math.round(0.12 * s)
-  if (size >= 6) {
-    const maxWidth = (x1 - x0) * 0.9
-    ctx.font = `700 ${size}px ${MONO}`
-    const natural = ctx.measureText(name).width
-    const fit = natural > maxWidth ? Math.floor((size * maxWidth) / natural) : size
-    ctx.font = `700 ${fit}px ${MONO}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#ffd7dc'
-    const cx = (x0 + x1) / 2
-    const cy = (yTop + yBottom) / 2
-    ctx.fillText(name, cx, cy - fit * 0.45)
-    ctx.font = `${Math.max(5, Math.round(fit * 0.8))}px ${MONO}`
-    ctx.fillStyle = alpha(theme.fg, 0.6)
-    ctx.fillText('Exception', cx, cy + fit * 0.7)
-  }
+  // Ime izuzetka u dva reda ("NullReference" / "Exception") i šteta.
+  const w = quad.br[0] - quad.bl[0]
+  const cx = (quad.bl[0] + quad.br[0]) / 2
+  const top = quad.tl[1]
+  const size = w * 0.2
+  drawText(ctx, obstacle.type.id.replace(/Exception$/, ''), cx, top + w * 0.3, size, { weight: 700, color: '#ffd7dc', maxWidth: w * 0.88 })
+  drawText(ctx, 'Exception', cx, top + w * 0.48, size * 0.7, { weight: 500, color: alpha(theme.fg, 0.6), maxWidth: w * 0.8 })
+  drawText(ctx, `−${obstacle.type.damage} HP`, cx, top + w * 0.76, size * 1.15, { weight: 700, color: target ? '#ffffff' : '#ff9aa6', maxWidth: w * 0.8 })
   ctx.restore()
+}
+
+/** Komad razbijene kocke (renderer ih vodi kao čestice u svetu). */
+export function drawShard(ctx, P, shard, z, theme) {
+  const half = shard.size / 2
+  const v = createView(P, shard.x, shard.y, z)
+  ctx.globalAlpha = Math.min(1, shard.life * 2)
+  box(ctx, v, { x0: -half, x1: half, y0: -half, y1: half, z0: -half, z1: half }, {
+    rear: shade(theme.danger, shard.tone),
+    top: shade(theme.danger, shard.tone + 0.25),
+    side: shade(theme.danger, shard.tone - 0.3),
+  })
+  ctx.globalAlpha = 1
 }
 
 /** Zaobljen pravougaonik (putanja). */
@@ -246,7 +228,7 @@ export function drawFinalHud(ctx, view, theme, width) {
     ctx.fillStyle = theme.muted
     ctx.fillText('HP', x + pad, ty)
     const barX = x + pad + 30 * scale
-    const barW = w - pad * 2 - 30 * scale - 52 * scale
+    const barW = w - pad * 2 - 30 * scale - 78 * scale
     const share = clamp01(final.hp / final.maxHp)
     roundRect(ctx, barX, ty - 3 * scale, barW, 6 * scale, 3 * scale)
     ctx.fillStyle = alpha(theme.fg, 0.12)

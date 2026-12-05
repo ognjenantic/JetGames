@@ -6,12 +6,13 @@ import { ROOT, childrenOf, createVehicle } from '../vehicles/registry.js'
  * { id, lane, kind, code, title, hint, ... }:
  *   code    tekst na kapiji (C#), npr. ": SportsCar", "Turbo()", "base.Jump()"
  *   hint    kratak pregled šta se menja ("Speed +4 · Armor −1"), izračunat na kopiji vozila
- *   kind    'inheritance' (target = id klase), 'sealed' ili 'method'
+ *   kind    'inheritance' (target = id klase) ili 'method'
  *           (method = JS ime, mode = 'virtual' | 'override' | 'base')
  *
  * Red nasleđivanja nudi samo klase koje stvarno nasleđuju trenutnu klasu (iz registra).
- * Ako ih je manje od tri, treća traka je `sealed`. Zapečaćena klasa ili list stabla
- * nemaju red nasleđivanja (runController tada pravi red metoda).
+ * Ako ih je manje od tri, slobodne trake su nasumične metode (ostaješ u istoj klasi i
+ * pozoveš metodu). Zapečaćena klasa ili list stabla nemaju red nasleđivanja (gatePhase
+ * tada pravi red metoda).
  *
  * Red metoda nudi tri metode. Ako trenutna klasa sama override-uje neku metodu, red
  * (sa verovatnoćom config.track.overridePairChance) nudi par `override X()` (izvršava
@@ -19,7 +20,7 @@ import { ROOT, childrenOf, createVehicle } from '../vehicles/registry.js'
  * Redosled kapija po trakama je uvek nasumičan, da bi igrač morao da čita.
  */
 
-const STAT_LABEL = { speed: 'Speed', handling: 'Handling', armor: 'Armor', mass: 'Mass', fuel: 'Fuel', lift: 'Lift' }
+const STAT_LABEL = { speed: 'Speed', armor: 'Armor', mass: 'Mass', fuel: 'Fuel' }
 
 function shuffle(list) {
   const copy = [...list]
@@ -69,12 +70,11 @@ export function createInheritanceRow({ vehicle, z, index, config, bornAt = 0 }) 
     code: `: ${type.id}`,
     hint: hintFor(vehicle, createVehicle(type, config, vehicle.history), config),
   }))
-  if (options.length < config.lanes.length) {
-    const sealed = vehicle.clone()
-    sealed.seal()
-    options.push({ kind: 'sealed', title: 'sealed', code: 'sealed', hint: hintFor(vehicle, sealed, config) })
+  const picked = shuffle(options).slice(0, config.lanes.length)
+  for (const { js } of shuffle(METHODS).slice(0, config.lanes.length - picked.length)) {
+    picked.push(methodGate(vehicle, js, 'virtual', config))
   }
-  return makeRow({ options, index, z, kind: 'inheritance', bornAt, config })
+  return makeRow({ options: picked, index, z, kind: 'inheritance', bornAt, config })
 }
 
 /** Kapija metode: tekst prema načinu poziva i pregled efekta na kopiji vozila. */

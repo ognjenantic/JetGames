@@ -23,6 +23,7 @@ export class Vehicle {
   static look = {
     family: 'car',
     width: 0.6, // širina karoserije (trake)
+    length: 1.3, // dužina (trake)
     body: 0.24, // visina karoserije
     cabin: 0.62, // širina kabine u odnosu na karoseriju (0 = bez kabine)
     cabinH: 0.2,
@@ -37,7 +38,6 @@ export class Vehicle {
   constructor(config) {
     this.config = config
     this.stats = { ...config.vehicles.Vehicle.stats }
-    this.sealedByGate = false
     this.history = [] // pozvane metode: { method, base } (base = id klase čija je implementacija pozvana)
     this.frames = null // okviri poziva koji je u toku (null = ne beleži se, npr. pri ponavljanju)
   }
@@ -67,9 +67,6 @@ export class Vehicle {
   get speed() {
     return this.stat('speed')
   }
-  get handling() {
-    return this.stat('handling')
-  }
   get armor() {
     return this.stat('armor')
   }
@@ -79,14 +76,11 @@ export class Vehicle {
   get fuel() {
     return this.stat('fuel')
   }
-  get lift() {
-    return this.stat('lift')
-  }
 
-  /** virtual: koliko daleko vozilo leti sa rampe. Lako, brzo i sa odrazom leti dalje. */
+  /** virtual: koliko daleko vozilo leti sa rampe. Lako i brzo leti dalje. */
   get launchPower() {
-    const { launchK, launchMass, launchLift } = this.config.formulas
-    return (this.speed * launchK) / (this.mass + launchMass) + this.lift * launchLift
+    const { launchK, launchMass } = this.config.formulas
+    return (this.speed * launchK) / (this.mass + launchMass)
   }
 
   /** virtual: koliko udaraca vozilo izdrži kroz prepreke. Teško i oklopljeno izdrži više. */
@@ -152,17 +146,8 @@ export class Vehicle {
   speedUp() {
     this.frame(Vehicle, 'speedUp', () => this.own(Vehicle, 'speedUp'))
   }
-  slowDown() {
-    this.frame(Vehicle, 'slowDown', () => this.own(Vehicle, 'slowDown'))
-  }
   turbo() {
     this.frame(Vehicle, 'turbo', () => this.own(Vehicle, 'turbo'))
-  }
-  brake() {
-    this.frame(Vehicle, 'brake', () => this.own(Vehicle, 'brake'))
-  }
-  jump() {
-    this.frame(Vehicle, 'jump', () => this.own(Vehicle, 'jump'))
   }
   addArmor() {
     this.frame(Vehicle, 'addArmor', () => this.own(Vehicle, 'addArmor'))
@@ -171,17 +156,8 @@ export class Vehicle {
     this.frame(Vehicle, 'refuel', () => this.own(Vehicle, 'refuel'))
   }
 
-  /* ---------- sealed ---------- */
-
-  /** Kapija `sealed`: od ove klase se više ne izvodi, a JIT devirtualizuje pozive (mali bonus). */
-  seal() {
-    if (this.isSealed) return false
-    this.sealedByGate = true
-    this.modify(this.config.sealedBonus)
-    return true
-  }
-
+  /** Klasa je `sealed` (list stabla): iz nje se više ne izvodi. */
   get isSealed() {
-    return this.type.sealed || this.sealedByGate
+    return this.type.sealed
   }
 }

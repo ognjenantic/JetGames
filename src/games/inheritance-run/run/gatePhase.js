@@ -3,8 +3,22 @@ import { createVehicle, getType, tierOf } from '../vehicles/registry.js'
 import { currentLane, drive } from './drive.js'
 import { recommendPhase } from './phaseManager.js'
 
+/**
+ * Raspored redova za jednu partiju: prvi je uvek nasleđivanje, a redovi metoda
+ * (config.track.rows.method) se ubacuju na nasumična mesta posle njega.
+ */
+export function createSchedule(config) {
+  const { inheritance, method } = config.track.rows
+  const schedule = Array.from({ length: inheritance }, () => 'inheritance')
+  for (let i = 0; i < method; i++) {
+    const at = 1 + Math.floor(Math.random() * schedule.length)
+    schedule.splice(at, 0, 'method')
+  }
+  return schedule
+}
+
 /*
- * Faza kapija: redovi po config.track.schedule, pa račvanje ka završnoj fazi.
+ * Faza kapija: redovi po rasporedu (createSchedule), pa račvanje ka završnoj fazi.
  * Sledeći red se pravi tek kad se prođe prethodni, jer zavisi od izbora.
  *
  * Kapija nasleđivanja pravi novu instancu izvedene klase (JS objekat ne može da
@@ -12,19 +26,20 @@ import { recommendPhase } from './phaseManager.js'
  * pa override-i nove klase menjaju i stare izbore. Kapija metode poziva metodu na
  * vozilu (virtual ili base).
  *
- * Događaji: gate, evolve, seal, call (vidi runController.js) i
+ * Događaji: gate, evolve, call (vidi runController.js) i
  *   { type: 'fork', gate, phase, recommended }   izabrana završna faza
  */
 export function createGatePhase(state, config) {
   const rows = []
   const choices = []
+  const schedule = createSchedule(config)
   let rowCount = 0
 
   /** Sledeći red po rasporedu (nemoguć red nasleđivanja postaje red metoda), pa račvanje. */
   function pushRow(z) {
     // Prvi red postoji od starta; ostali se "kompajliraju" na stazi kad nastanu.
     const options = { vehicle: state.vehicle, z, index: rowCount, config, bornAt: rowCount === 0 ? -10 : state.elapsed }
-    const kind = config.track.schedule[rowCount]
+    const kind = schedule[rowCount]
     let row
     if (kind === undefined) row = createForkRow({ ...options, recommended: recommendPhase(state.vehicle, config) })
     else row = (kind === 'inheritance' && createInheritanceRow(options)) || createMethodRow(options)
@@ -53,9 +68,6 @@ export function createGatePhase(state, config) {
       state.vehicle = createVehicle(getType(gate.target), config, vehicle.history)
       state.changedAt = state.elapsed
       events.push({ type: 'evolve', from, to: state.vehicle.type.id, tier: tierOf(state.vehicle.type) })
-    } else if (gate.kind === 'sealed' && vehicle.seal()) {
-      state.changedAt = state.elapsed
-      events.push({ type: 'seal', id: vehicle.type.id })
     } else if (gate.kind === 'method') {
       const frames = gate.mode === 'base' ? vehicle.callBase(gate.method) : vehicle.call(gate.method)
       events.push({ type: 'call', gate, frames })
