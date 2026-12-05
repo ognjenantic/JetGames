@@ -66,9 +66,9 @@ Urađeno:
 - Zajednički okvir igre: sesija, tajmer bar, skor, combo, iskakuće oznake, odbrojavanje.
 - Leaderboard store sa selektorima (top 10 po igri, ukupno, lični rekord, plasman).
 - Tema, osnovne UI komponente, zvučni modul.
+- `SlotReel`: animirani bubanj (anticipacija, zalet, kočenje sa near-miss, bounce, motion blur, klik po ikoni, glow pobednika). Ishod se bira unapred, `onResult` se zove posle kratkog prikaza pobednika. Space/SPIN su blokirani dok se vrti; poštuje `prefers-reduced-motion`.
 
 Placeholderi (rade, ali nisu prava implementacija):
-- `SlotReel`: bira ishod odmah, bez animacije bubnja.
 - Svih pet igara: `GamePlaceholder` sa dugmadima „+100“ i „Završi“.
 - `BannerScreen`, `ResultsScreen`, `LeaderboardScreen`: osnovni raspored, bez završnog dizajna. Nedostaju unos nadimka, slanje rezultata, lični rekord, plasman, animacija novog rekorda i tabovi po igrama.
 

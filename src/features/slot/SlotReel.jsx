@@ -1,24 +1,146 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { sfx } from '../../audio/sfx.js'
 import { PRODUCTS } from '../../data/products.js'
 import Button from '../../ui/Button.jsx'
 import ProductLogo from '../../ui/ProductLogo.jsx'
+import ProductTheme from '../../ui/ProductTheme.jsx'
 import { pickProduct } from './pickProduct.js'
 
 const ICON_SIZE = 96
 const ICON_GAP = 28
+const STEP = ICON_SIZE + ICON_GAP
 const VISIBLE_ICONS = 3
 const WINDOW_HEIGHT = VISIBLE_ICONS * ICON_SIZE + (VISIBLE_ICONS - 1) * ICON_GAP
+const CENTER = WINDOW_HEIGHT / 2
 
 // Ikone postepeno nestaju ka gornjoj i donjoj ivici, bez okvira oko bubnja.
 const FADE_MASK = 'linear-gradient(to bottom, transparent 0%, black 32%, black 68%, transparent 100%)'
 
+// Tajming animacije (ms) i oblik pokreta.
+const TIMING = {
+  anticipation: 220, // bubanj se prvo malo povuče unazad
+  spin: 2800, // zalet pa dugo kočenje; poslednja ikona pre cilja "skoro" stane (near-miss)
+  settle: 380, // prebačaj preko cilja i vraćanje (bounce)
+  reveal: 900, // pauza na pobedniku pre prelaska na banner
+}
+const REDUCED_TIMING = { anticipation: 0, spin: 500, settle: 0, reveal: 600 }
+const PULL = STEP * 0.25
+const OVERSHOOT = STEP * 0.22
+const FULL_CYCLES = 4
+const MAX_BLUR = 3
+
+const N = PRODUCTS.length
+const productAt = (index) => PRODUCTS[((index % N) + N) % N]
+
+const easeOutQuad = (p) => 1 - (1 - p) * (1 - p)
+const easeOutSpin = (p) => 1 - Math.pow(1 - p, 3.5)
+const easeInOutCubic = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
+
+/** Pozicija bubnja (u px) u trenutku `t` od početka okretanja. */
+function reelOffset(t, from, to, timing) {
+  const { anticipation, spin, settle } = timing
+  const pulled = from - (anticipation ? PULL : 0)
+  const overshoot = settle ? OVERSHOOT : 0
+
+  if (t < anticipation) return from - PULL * easeOutQuad(t / anticipation)
+  t -= anticipation
+  if (t < spin) return pulled + (to + overshoot - pulled) * easeOutSpin(t / spin)
+  t -= spin
+  if (t < settle) return to + overshoot - overshoot * easeInOutCubic(t / settle)
+  return to
+}
+
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
 /*
- * TODO: prava animacija bubnja (anticipacija, ubrzanje, kočenje, near-miss, bounce, čestice).
- * Ugovor ostaje isti: ishod se bira unapred preko pickProduct(), animacija ga samo "odigra",
- * a na kraju se pozove onResult(product).
+ * Ishod se bira unapred preko pickProduct(), animacija ga samo "odigra",
+ * a na kraju (posle kratkog prikaza pobednika) se pozove onResult(product).
+ *
+ * Bubanj je beskonačna traka: ikona sa indeksom k stoji u centru kada je offset === k * STEP,
+ * a crtaju se samo ikone oko trenutne pozicije.
  */
 export default function SlotReel({ previousId, onResult }) {
-  const spin = useCallback(() => onResult(pickProduct(previousId)), [previousId, onResult])
+  const startIndex = Math.max(0, PRODUCTS.findIndex((product) => product.id === previousId))
+
+  const [offset, setOffset] = useState(startIndex * STEP)
+  const [blur, setBlur] = useState(0)
+  const [phase, setPhase] = useState('idle') // 'idle' | 'spinning' | 'landed'
+  const [winnerIndex, setWinnerIndex] = useState(null)
+
+  const offsetRef = useRef(offset)
+  const frameRef = useRef(0)
+  const timeoutRef = useRef(0)
+  const onResultRef = useRef(onResult)
+
+  useEffect(() => {
+    onResultRef.current = onResult
+  }, [onResult])
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frameRef.current)
+      clearTimeout(timeoutRef.current)
+    },
+    [],
+  )
+
+  const spin = useCallback(() => {
+    if (phase !== 'idle') return
+
+    const product = pickProduct(previousId)
+    const timing = prefersReducedMotion() ? REDUCED_TIMING : TIMING
+    const cycles = timing === TIMING ? FULL_CYCLES : 1
+
+    // Prvi indeks posle `cycles` punih krugova na kom stoji izvučeni proizvod.
+    const from = offsetRef.current
+    const current = Math.round(from / STEP)
+    const targetSlot = PRODUCTS.indexOf(product)
+    let target = current + cycles * N
+    target += (((targetSlot - target) % N) + N) % N
+    const to = target * STEP
+
+    const total = timing.anticipation + timing.spin + timing.settle
+    let startTime = null
+    let lastTime = null
+    let lastTick = current
+
+    setPhase('spinning')
+    setWinnerIndex(null)
+
+    const frame = (now) => {
+      startTime ??= now
+      const t = Math.min(now - startTime, total)
+      const value = reelOffset(t, from, to, timing)
+
+      // Zamućenje prati brzinu bubnja.
+      const velocity = lastTime === null ? 0 : Math.abs(value - offsetRef.current) / Math.max(1, now - lastTime)
+      lastTime = now
+
+      // "Klik" svaki put kada nova ikona pređe centar.
+      const tick = Math.round(value / STEP)
+      if (tick !== lastTick) {
+        lastTick = tick
+        sfx.play('tick')
+      }
+
+      offsetRef.current = value
+      setOffset(value)
+      setBlur(Math.min(MAX_BLUR, velocity * 0.9))
+
+      if (t < total) {
+        frameRef.current = requestAnimationFrame(frame)
+        return
+      }
+
+      setBlur(0)
+      setPhase('landed')
+      setWinnerIndex(target)
+      sfx.play('win')
+      timeoutRef.current = setTimeout(() => onResultRef.current(product), timing.reveal)
+    }
+
+    frameRef.current = requestAnimationFrame(frame)
+  }, [phase, previousId])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -30,19 +152,42 @@ export default function SlotReel({ previousId, onResult }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [spin])
 
+  const centerIndex = Math.round(offset / STEP)
+  const visible = []
+  for (let k = centerIndex - 2; k <= centerIndex + 2; k++) visible.push(k)
+
   return (
     <div className="flex flex-col items-center gap-10">
       <div
-        className="flex flex-col items-center justify-center overflow-hidden"
-        style={{ height: WINDOW_HEIGHT, gap: ICON_GAP, maskImage: FADE_MASK }}
+        className="relative overflow-hidden"
+        style={{ width: ICON_SIZE * 2, height: WINDOW_HEIGHT, maskImage: FADE_MASK }}
       >
-        {PRODUCTS.map((product) => (
-          <div key={product.id} className="shrink-0">
-            <ProductLogo product={product} size={ICON_SIZE} />
-          </div>
-        ))}
+        <div className="absolute inset-0" style={{ filter: blur > 0.2 ? `blur(${blur}px)` : undefined }}>
+          {visible.map((k) => {
+            const product = productAt(k)
+            const isWinner = k === winnerIndex
+            // Veći indeks je iznad centra, pa traka "pada" nadole.
+            const y = CENTER + (offset - k * STEP) - ICON_SIZE / 2
+            return (
+              <div
+                key={k}
+                className="absolute left-1/2"
+                style={{ top: 0, marginLeft: -ICON_SIZE / 2, transform: `translateY(${y}px)` }}
+              >
+                <ProductTheme
+                  product={product}
+                  className={`rounded-2xl transition duration-300 ease-overshoot ${isWinner ? 'scale-115 glow-accent' : ''}`}
+                >
+                  <ProductLogo product={product} size={ICON_SIZE} />
+                </ProductTheme>
+              </div>
+            )
+          })}
+        </div>
       </div>
-      <Button onClick={spin}>SPIN</Button>
+      <Button onClick={spin} disabled={phase !== 'idle'}>
+        SPIN
+      </Button>
     </div>
   )
 }
