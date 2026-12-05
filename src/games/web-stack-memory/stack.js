@@ -1,8 +1,8 @@
 /*
  * Web tehnologije za Web Stack Memory. Par čine dve različite kartice:
  * tehnologija (ikonica, ime, kategorija) i tipičan isečak koda iz fajla
- * te tehnologije. Ikonice su stilizovane pločice sa skraćenicom, bez
- * zvaničnih logotipa projekata.
+ * te tehnologije. Ikonice su logotipi iz src/assets/stack/ (dok fajla nema,
+ * prikazuje se pločica sa skraćenicom).
  */
 export const STACK = [
   { id: 'react', name: 'React', abbr: 'Re', color: '#61dafb', category: 'UI biblioteka', file: 'App.jsx', code: 'const [n, setN] = useState(0)' },

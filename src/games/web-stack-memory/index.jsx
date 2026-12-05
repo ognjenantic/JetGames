@@ -218,14 +218,33 @@ function CardBack({ product, hinted, clickable }) {
   )
 }
 
+const stackLogos = import.meta.glob('../../assets/stack/*.svg', { eager: true, query: '?url', import: 'default' })
+
 function TechIcon({ tech, size = 'h-12 w-12 text-base' }) {
+  const logo = stackLogos[`../../assets/stack/${tech.id}.svg`]
+  if (!logo) {
+    return (
+      <span
+        className={`grid shrink-0 place-items-center rounded-xl font-mono font-bold ${size}`}
+        style={{ background: tech.color, color: tech.ink }}
+      >
+        {tech.abbr}
+      </span>
+    )
+  }
+  // Logo tehnologije na tamnoj pločici sa tankim okvirom u njenoj boji.
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-xl font-mono font-bold ${size}`}
-      style={{ background: tech.color, color: tech.ink }}
-    >
-      {tech.abbr}
-    </span>
+      role="img"
+      aria-label={tech.name}
+      className={`block shrink-0 rounded-xl bg-ink/70 bg-contain bg-center bg-no-repeat ${size}`}
+      style={{
+        backgroundImage: `url("${logo}")`,
+        backgroundOrigin: 'content-box',
+        padding: '0.55em',
+        boxShadow: `inset 0 0 0 1px ${tech.color}66`,
+      }}
+    />
   )
 }
 
