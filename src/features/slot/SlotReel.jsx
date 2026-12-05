@@ -18,33 +18,29 @@ const FADE_MASK = 'linear-gradient(to bottom, transparent 0%, black 32%, black 6
 
 // Tajming animacije (ms) i oblik pokreta.
 const TIMING = {
-  anticipation: 220, // bubanj se prvo malo povuče unazad
-  spin: 2800, // zalet pa dugo kočenje; poslednja ikona pre cilja "skoro" stane (near-miss)
-  settle: 380, // prebačaj preko cilja i vraćanje (bounce)
+  spin: 4200, // trenutni zalet pa dugo kočenje; poslednja ikona pre cilja "skoro" stane (near-miss)
+  settle: 380, // dolazak na cilj posle prebačaja ili podbačaja (bounce)
   reveal: 900, // pauza na pobedniku pre prelaska na banner
 }
-const REDUCED_TIMING = { anticipation: 0, spin: 500, settle: 0, reveal: 600 }
+const REDUCED_TIMING = { spin: 500, settle: 0, reveal: 600 }
 const STOP_DURATION = 450 // brzo kočenje kada korisnik pritisne Space tokom okretanja
-const PULL =STEP * 0.25
+const IDLE_SPEED = STEP / 1600 // px/ms: dok se čeka SPIN, bubanj se polako vrti (jedna ikona za 1,6 s)
 const OVERSHOOT = STEP * 0.22
 const MAX_BLUR = 3
 
 const N = PRODUCTS.length
 const productAt = (index) => PRODUCTS[((index % N) + N) % N]
 
-const easeOutQuad = (p) => 1 - (1 - p) * (1 - p)
 const easeOutSpin = (p) => 1 - Math.pow(1 - p, 3.5)
 const easeInOutCubic = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
 
 /** Pozicija bubnja (u px) u trenutku `t` od početka okretanja. */
 function reelOffset(t, from, to, timing) {
-  const { anticipation, spin, settle } = timing
-  const pulled = from - (anticipation ? PULL : 0)
+  const { spin, settle } = timing
   const overshoot = settle ? (timing.overshoot ?? OVERSHOOT) : 0
 
-  if (t < anticipation) return from - PULL * easeOutQuad(t / anticipation)
-  t -= anticipation
-  if (t < spin) return pulled + (to + overshoot - pulled) * easeOutSpin(t / spin)
+  // Ease-out kriva ima najveću brzinu na početku: bubanj odmah dobije zalet, pa usporava.
+  if (t < spin) return from + (to + overshoot - from) * easeOutSpin(t / spin)
   t -= spin
   if (t < settle) return to + overshoot - overshoot * easeInOutCubic(t / settle)
   return to
@@ -61,22 +57,22 @@ function randomTiming() {
   let spin
   let cycles
   if (roll < 0.2) {
-    spin = rand(1500, 2000) // brzo
-    cycles = 3
-  } else if (roll < 0.8) {
-    spin = rand(2200, 3200) // normalno
+    spin = rand(2600, 3200) // brzo
     cycles = Math.round(rand(4, 5))
+  } else if (roll < 0.8) {
+    spin = rand(3600, 4800) // normalno
+    cycles = Math.round(rand(6, 7))
   } else {
-    spin = rand(3800, 5200) // dugo zatezanje
-    cycles = Math.round(rand(6, 8))
+    spin = rand(5400, 6800) // dugo zatezanje
+    cycles = Math.round(rand(8, 10))
   }
   return {
     timing: {
-      anticipation: rand(150, 320),
       spin,
       settle: rand(280, 520),
       reveal: TIMING.reveal,
-      overshoot: STEP * rand(0.12, 0.34),
+      // Pozitivno: prođe malo preko cilja pa se vrati. Negativno: stane malo pre cilja pa se dogura.
+      overshoot: STEP * rand(0.12, 0.34) * (Math.random() < 0.5 ? -1 : 1),
     },
     cycles,
   }
@@ -101,6 +97,7 @@ export default function SlotReel({ previousId, onResult }) {
 
   const offsetRef = useRef(offset)
   const frameRef = useRef(0)
+  const idleFrameRef = useRef(0)
   const timeoutRef = useRef(0)
   const onResultRef = useRef(onResult)
   const stopRequestedRef = useRef(false)
@@ -112,13 +109,31 @@ export default function SlotReel({ previousId, onResult }) {
   useEffect(
     () => () => {
       cancelAnimationFrame(frameRef.current)
+      cancelAnimationFrame(idleFrameRef.current)
       clearTimeout(timeoutRef.current)
     },
     [],
   )
 
+  // Dok se čeka SPIN, bubanj se beskonačno i polako vrti u krug.
+  useEffect(() => {
+    if (phase !== 'idle' || prefersReducedMotion()) return
+    let last = null
+    const loop = (now) => {
+      if (last !== null) {
+        offsetRef.current += IDLE_SPEED * Math.min(now - last, 100)
+        setOffset(offsetRef.current)
+      }
+      last = now
+      idleFrameRef.current = requestAnimationFrame(loop)
+    }
+    idleFrameRef.current = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(idleFrameRef.current)
+  }, [phase])
+
   const spin = useCallback(() => {
     if (phase !== 'idle') return
+    cancelAnimationFrame(idleFrameRef.current)
 
     const product = pickProduct(previousId)
     const reduced = prefersReducedMotion()
@@ -132,7 +147,7 @@ export default function SlotReel({ previousId, onResult }) {
     target += (((targetSlot - target) % N) + N) % N
     let to = target * STEP
 
-    const total = timing.anticipation + timing.spin + timing.settle
+    const total = timing.spin + timing.settle
     let startTime = null
     let lastTime = null
     let lastTick = current
