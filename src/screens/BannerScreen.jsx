@@ -25,10 +25,10 @@ export default function BannerScreen({ product, game }) {
           <p className="text-sm text-fg-muted">{product.fact}</p>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-ink/50 p-5">
+        <div className="flex flex-col gap-3 rounded-lg border border-line bg-ink p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-accent">{game.title}</h2>
-            <span className="rounded-full border border-line px-2.5 py-0.5 font-mono text-xs text-fg-muted">60 s</span>
+            <span className="rounded-md border border-line px-2 py-0.5 font-mono text-xs text-fg-muted">60 s</span>
           </div>
           <p className="text-sm text-fg-muted">{game.rules}</p>
           <div className="flex flex-col gap-2 pt-1">
@@ -46,10 +46,10 @@ export default function BannerScreen({ product, game }) {
         </div>
 
         <div className="flex gap-3">
-          <Button className="flex-1 py-4 text-base" onClick={startGame}>
+          <Button size="lg" className="flex-1" onClick={startGame}>
             START
           </Button>
-          <Button variant="ghost" onClick={goToMenu}>
+          <Button variant="ghost" size="lg" onClick={goToMenu}>
             Spin ponovo
           </Button>
         </div>

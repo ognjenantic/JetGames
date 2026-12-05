@@ -1,4 +1,7 @@
-/** Postavlja akcenat proizvoda za sve ispod sebe (vidi `@theme inline` u index.css). */
+/**
+ * Postavlja akcenat proizvoda za sve ispod sebe (vidi `@theme inline` u index.css).
+ * Promena proizvoda se animira (klasa `product-theme`, registrovane `@property` promenljive).
+ */
 export default function ProductTheme({ product, className = '', children }) {
   const style = product
     ? {
@@ -10,7 +13,7 @@ export default function ProductTheme({ product, className = '', children }) {
     : undefined
 
   return (
-    <div className={className} style={style}>
+    <div className={`product-theme ${className}`} style={style}>
       {children}
     </div>
   )

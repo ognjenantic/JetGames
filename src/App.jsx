@@ -12,6 +12,7 @@ export default function App() {
   const screen = useAppStore((s) => s.screen)
   const productId = useAppStore((s) => s.productId)
   const result = useAppStore((s) => s.result)
+  const run = useAppStore((s) => s.run)
 
   const product = getProduct(productId)
   const game = product && getGame(product.gameId)
@@ -20,7 +21,7 @@ export default function App() {
     <ProductTheme product={product} className="app-bg h-full">
       {screen === SCREEN.MENU && <MenuScreen />}
       {screen === SCREEN.BANNER && <BannerScreen product={product} game={game} />}
-      {screen === SCREEN.GAME && <GameScreen product={product} game={game} />}
+      {screen === SCREEN.GAME && <GameScreen key={run} product={product} game={game} />}
       {screen === SCREEN.RESULTS && <ResultsScreen product={product} game={game} result={result} />}
       {screen === SCREEN.LEADERBOARD && <LeaderboardScreen />}
     </ProductTheme>

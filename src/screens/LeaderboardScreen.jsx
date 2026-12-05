@@ -11,7 +11,7 @@ import ProductTheme from '../ui/ProductTheme.jsx'
 const MEDALS = ['bg-amber-300 text-ink', 'bg-slate-300 text-ink', 'bg-orange-400 text-ink']
 const OVERALL = 'overall'
 
-/** Svaka igra ima svoju listu (tab po proizvodu), plus tab „Ukupno“. */
+/** Svaka igra ima svoju listu (tab po proizvodu, kao editor tabovi u IDE-u), plus tab „Ukupno“. */
 export default function LeaderboardScreen() {
   const goToMenu = useAppStore((s) => s.goToMenu)
   const currentProductId = useAppStore((s) => s.productId)
@@ -25,43 +25,43 @@ export default function LeaderboardScreen() {
 
   return (
     <ProductTheme product={product} className="grid h-full animate-screen-in place-items-center p-8">
-      <Panel className="flex w-full max-w-xl flex-col gap-6">
+      <Panel className="flex w-full max-w-3xl flex-col gap-6">
         <h1 className="text-3xl font-bold tracking-tight">Leaderboard</h1>
 
-        <div className="flex flex-wrap gap-2" role="tablist">
+        <div className="-mx-7 flex overflow-x-auto border-b border-line px-7" role="tablist">
           <TabButton active={tab === OVERALL} onClick={() => setTab(OVERALL)}>
             Ukupno
           </TabButton>
           {PRODUCTS.map((p) => (
             <TabButton key={p.id} active={tab === p.id} onClick={() => setTab(p.id)}>
               <ProductLogo product={p} size={16} />
-              {getGame(p.gameId)?.title ?? p.name}
+              {p.name}
             </TabButton>
           ))}
         </div>
 
-        <p className="-mt-3 text-sm text-fg-muted">
+        <p className="-mt-2 text-sm text-fg-muted">
           {game ? `Najbolji rezultati u igri ${game.title} (${product.name}).` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
         </p>
 
         {rows.length === 0 ? (
-          <div className="grid place-items-center gap-1 rounded-2xl border border-dashed border-line py-12 text-center">
+          <div className="grid place-items-center gap-1 rounded-lg border border-dashed border-line py-12 text-center">
             <p className="font-semibold">Još nema rezultata</p>
             <p className="text-sm text-fg-muted">
               {game ? `Odigraj ${game.title} i uđi na listu.` : 'Odigraj prvu partiju i uđi na listu.'}
             </p>
           </div>
         ) : (
-          <ol className="flex flex-col gap-2 font-mono text-sm">
+          <ol className="flex flex-col gap-0.5 font-mono text-sm">
             {rows.map((row, index) => (
               <li
                 key={`${row.nickname}-${row.date ?? index}`}
-                className={`flex items-center gap-4 rounded-xl border bg-ink/40 px-4 py-3 transition duration-200 ease-out-soft hover:border-accent ${
-                  row.nickname === nickname ? 'border-accent' : 'border-line'
+                className={`flex h-10 items-center gap-4 rounded-md px-3 transition-colors duration-100 ${
+                  row.nickname === nickname ? 'bg-selection' : 'hover:bg-raised'
                 }`}
               >
                 <span
-                  className={`grid size-7 place-items-center rounded-full text-xs font-bold ${MEDALS[index] ?? 'bg-raised text-fg-muted'}`}
+                  className={`grid size-6 place-items-center rounded-md text-xs font-bold ${MEDALS[index] ?? 'bg-raised text-fg-muted'}`}
                 >
                   {index + 1}
                 </span>
@@ -87,10 +87,8 @@ function TabButton({ active, onClick, children }) {
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition duration-200 ease-out-soft ${
-        active
-          ? 'border-accent bg-raised text-fg'
-          : 'border-line text-fg-muted hover:border-fg-muted hover:text-fg'
+      className={`relative flex h-10 shrink-0 cursor-pointer items-center gap-2 px-3 text-[13px] whitespace-nowrap transition-colors duration-100 outline-none after:absolute after:inset-x-1 after:bottom-0 after:h-[3px] after:rounded-t-sm after:transition-colors after:duration-200 focus-visible:bg-white/[0.06] ${
+        active ? 'text-fg after:bg-accent' : 'text-fg-muted after:bg-transparent hover:bg-white/[0.05] hover:text-fg'
       }`}
     >
       {children}

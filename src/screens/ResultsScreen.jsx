@@ -62,7 +62,7 @@ export default function ResultsScreen({ product, game, result }) {
               maxLength={16}
               placeholder="Nadimak"
               aria-label="Nadimak"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-ink/50 px-4 py-2 text-sm outline-none transition duration-200 ease-out-soft focus:border-accent"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-control bg-ink px-3 text-[13px] outline-none transition-colors duration-100 placeholder:text-fg-unused focus:border-primary focus:ring-1 focus:ring-primary"
             />
             <Button type="submit" disabled={!trimmed}>
               Sačuvaj
@@ -70,19 +70,19 @@ export default function ResultsScreen({ product, game, result }) {
           </form>
         )}
 
-        <div className="w-full rounded-2xl border border-line bg-ink/50 p-5 text-left">
+        <div className="w-full rounded-lg border border-line bg-ink p-5 text-left">
           <h2 className="mb-1 text-sm font-semibold text-accent">Šta si naučio</h2>
           <p className="text-sm text-fg-muted">{product.tip}</p>
         </div>
 
         <div className="flex w-full flex-wrap justify-center gap-3">
-          <Button className="flex-1" onClick={startGame}>
+          <Button size="lg" className="flex-1" onClick={startGame}>
             Igraj ponovo
           </Button>
-          <Button variant="ghost" onClick={goToMenu}>
+          <Button variant="ghost" size="lg" onClick={goToMenu}>
             Spin ponovo
           </Button>
-          <Button variant="ghost" onClick={openLeaderboard}>
+          <Button variant="ghost" size="lg" onClick={openLeaderboard}>
             Leaderboard
           </Button>
         </div>

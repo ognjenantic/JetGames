@@ -22,6 +22,10 @@ const CONFLICT_SHRINK = 2
 const MIN_LENGTH = 3
 const CONFLICT_LIFETIME = [7, 10] // sekunde pre nego što se konflikt preseli
 const SAFE_DISTANCE = 3 // novi predmet se ne pojavljuje ovoliko polja ispred glave
+// Skretanje pritisnuto u prvih 35% koraka važi za taj korak (glava je tek krenula).
+const LATE_TURN = 0.35
+// Pred zidom ili repom zmija sačeka ovoliko sekundi pre sudara: vreme za poslednje skretanje.
+const GRACE = 0.12
 
 export const DIRS = {
   up: { x: 0, y: -1 },
@@ -54,6 +58,9 @@ export function createEngine() {
   let nextId = 0
   let items = []
   let dead = null
+  let stalled = false // zmija stoji pred preprekom (GRACE)
+  let prev = null // stanje pre poslednjeg koraka, za zakasnelo skretanje
+  let pending = [] // događaji nastali van update-a (zakasnelo skretanje)
 
   let combo = 0
   let maxCombo = 0
@@ -117,16 +124,35 @@ export function createEngine() {
     }
   }
 
+  /** Šta je na polju `head` za zmiju koja je trenutno `body`: null, 'wall' ili 'tail'. */
+  function collision(head) {
+    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) return 'wall'
+    // Rep se pomera u istom koraku, pa ulazak na njegovo mesto nije sudar (osim kad zmija raste).
+    const blocking = grow > 0 ? body : body.slice(0, -1)
+    return blocking.some((part) => same(part, head)) ? 'tail' : null
+  }
+
   function step(events) {
+    const before = { body, from, dir, grow }
     const next = queue.shift()
     if (next) dir = next
     const head = { x: body[0].x + dir.x, y: body[0].y + dir.y }
 
-    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) return die('wall', events)
-    // Rep se pomera u istom koraku, pa ulazak na njegovo mesto nije sudar (osim kad zmija raste).
-    const blocking = grow > 0 ? body : body.slice(0, -1)
-    if (blocking.some((part) => same(part, head))) return die('tail', events)
+    const hit = collision(head)
+    if (hit) {
+      prev = null
+      if (stalled) return die(hit, events)
+      stalled = true // prvi put samo stane; sudar je tek ako igrač ne skrene
+      return
+    }
+    stalled = false
+    const count = events.length
+    move(head, events)
+    // Zakasnelo skretanje sme da ponovi samo "prazan" korak (bez jela i konflikta).
+    prev = events.length === count ? before : null
+  }
 
+  function move(head, events) {
     const old = body
     body = [head, ...old]
     if (grow > 0) grow--
@@ -175,14 +201,38 @@ export function createEngine() {
     /** Skretanje; okret za 180° i ponovljen pravac se ignorišu. */
     turn(name) {
       const next = DIRS[name]
+      if (!next || dead) return
+      const reverse = (a, b) => a.x === -b.x && a.y === -b.y
+      const duration = stepTime(elapsed, body.length)
+
+      // Zakasnelo skretanje: glava je tek krenula pravo, pa se ovaj korak ponavlja u novom
+      // pravcu. Važi samo ako je prethodni korak bio prav, da ne pregazi skretanje pre njega.
+      if (prev && !stalled && queue.length === 0 && prev.dir === dir && acc / duration < LATE_TURN) {
+        if (next !== dir && !reverse(next, dir)) {
+          const current = { body, from, grow }
+          ;({ body, from, grow } = prev)
+          const head = { x: body[0].x + next.x, y: body[0].y + next.y }
+          if (!collision(head)) {
+            dir = next
+            prev = null
+            move(head, pending)
+            return
+          }
+          ;({ body, from, grow } = current)
+        }
+      }
+
       const last = queue.at(-1) ?? dir
-      if (!next || queue.length >= 2) return
-      if (next === last || (next.x === -last.x && next.y === -last.y)) return
+      if (queue.length >= 2) return
+      if (next === last || reverse(next, last)) return
       queue.push(next)
+      // Zmija čeka pred preprekom: skretanje odmah pokreće sledeći korak.
+      if (stalled) acc = Math.max(acc, duration)
     },
 
     update(dt) {
-      const events = []
+      const events = pending
+      pending = []
       if (dead) return events
       elapsed += dt
       acc += dt
@@ -190,6 +240,7 @@ export function createEngine() {
       while (acc >= duration && !dead) {
         acc -= duration
         step(events)
+        if (stalled && !dead) acc = duration - GRACE
       }
       refill()
       return events
@@ -204,7 +255,7 @@ export function createEngine() {
         items,
         elapsed,
         dead,
-        t: dead ? 1 : Math.min(1, acc / stepTime(elapsed, body.length)),
+        t: dead || stalled ? 1 : Math.max(0, Math.min(1, acc / stepTime(elapsed, body.length))),
       }
     },
 

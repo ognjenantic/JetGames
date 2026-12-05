@@ -1,7 +1,7 @@
-/** Ikonica tastera, u stilu prečica iz IDE-a. */
+/** Ikonica tastera, kao prečice u IDE popup-ima: mala ravna pločica sa mono tekstom. */
 export default function Kbd({ children }) {
   return (
-    <kbd className="rounded-lg border border-line border-b-2 bg-raised px-2.5 py-1 font-mono text-xs font-semibold text-fg shadow-sm">
+    <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-control bg-ink px-1.5 font-mono text-xs text-fg">
       {children}
     </kbd>
   )

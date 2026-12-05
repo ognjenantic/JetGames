@@ -40,6 +40,77 @@ const smoothstep = (a, b, x) => {
 }
 const easeOutBack = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
+const SAMPLE = 0.1 // razmak uzoraka duž tela, u poljima
+const CORNER = 0.5 // poluprečnik zaobljenja krivine, u poljima
+
+/*
+ * Putanja tela kroz mrežu: glava (između vrata i novog polja), centri polja tela,
+ * pa rep (između starog i novog mesta). Krivine su zaobljene kvadratnom Bezier krivom.
+ * at(u) vraća tačku (u koordinatama polja) na udaljenosti u od glave, merenoj po mreži,
+ * pa je deo tela i uvek na u = i, bez obzira na krivine.
+ */
+function snakePath({ body, from, t }) {
+  const n = body.length
+  const lerp = (a, b) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+  const raw = [lerp(from[0] ?? body[0], body[0]), ...body.slice(1)]
+  if (n > 1) raw.push(lerp(from[n - 1] ?? body[n - 1], body[n - 1]))
+
+  const pts = []
+  for (const p of raw) {
+    const q = pts.at(-1)
+    if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 1e-4) pts.push(p)
+  }
+  const m = pts.length
+  if (m === 1) return { length: 0, at: () => pts[0] }
+
+  const cum = [0]
+  const dirs = []
+  for (let i = 0; i < m - 1; i++) {
+    const dx = pts[i + 1].x - pts[i].x
+    const dy = pts[i + 1].y - pts[i].y
+    const len = Math.hypot(dx, dy)
+    dirs.push({ x: dx / len, y: dy / len })
+    cum.push(cum[i] + len)
+  }
+  // Krak krivine ka glavi (rIn) i ka repu (rOut); kraj tela ga ograničava.
+  const rIn = []
+  const rOut = []
+  for (let k = 1; k < m - 1; k++) {
+    const straight = Math.abs(dirs[k - 1].x * dirs[k].x + dirs[k - 1].y * dirs[k].y) > 0.999
+    rIn[k] = straight ? 0 : Math.min(CORNER, (cum[k] - cum[k - 1]) * (k === 1 ? 1 : 0.5))
+    rOut[k] = straight ? 0 : Math.min(CORNER, (cum[k + 1] - cum[k]) * (k + 1 === m - 1 ? 1 : 0.5))
+  }
+  const length = cum[m - 1]
+
+  function corner(k, u) {
+    const a = rIn[k]
+    const b = rOut[k]
+    const s = (u - (cum[k] - a)) / (a + b)
+    const v = pts[k]
+    const d0 = dirs[k - 1]
+    const d1 = dirs[k]
+    const w0 = (1 - s) ** 2
+    const w1 = 2 * (1 - s) * s
+    const w2 = s * s
+    return {
+      x: w0 * (v.x - d0.x * a) + w1 * v.x + w2 * (v.x + d1.x * b),
+      y: w0 * (v.y - d0.y * a) + w1 * v.y + w2 * (v.y + d1.y * b),
+    }
+  }
+
+  function at(u) {
+    u = Math.min(length, Math.max(0, u))
+    let j = 0
+    while (j < m - 2 && u > cum[j + 1]) j++
+    if (j + 1 < m - 1 && rIn[j + 1] > 0 && u > cum[j + 1] - rIn[j + 1]) return corner(j + 1, u)
+    if (j > 0 && rOut[j] > 0 && u < cum[j] + rOut[j]) return corner(j, u)
+    const s = u - cum[j]
+    return { x: pts[j].x + dirs[j].x * s, y: pts[j].y + dirs[j].y * s }
+  }
+
+  return { length, at }
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
@@ -223,39 +294,49 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
 
   function drawSnake(view) {
     const { cell } = layout
-    const { body, from, t, dir, elapsed, dead } = view
+    const { body, dir, elapsed, dead } = view
     const n = body.length
-    const points = body.map((to, i) => {
-      const a = center(from[i] ?? to)
-      const b = center(to)
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-    })
+    const path = snakePath(view)
+    const length = path.length
     const width = cell * 0.66
-    const colorAt = (i) => {
-      const s = smoothstep(0.42, 0.58, n === 1 ? 0 : i / (n - 1))
+    // Boja i debljina zavise od udaljenosti od glave (u poljima), pa šare putuju sa telom.
+    const along = (u) => (n <= 1 ? 0 : u / (n - 1))
+    const colorAt = (u) => {
+      const s = smoothstep(0.42, 0.58, along(u))
       return { fill: mix(PY_BLUE, PY_YELLOW, s), dark: mix(PY_BLUE_DARK, PY_YELLOW_DARK, s) }
     }
-    const widthAt = (i) => width * (1 - 0.3 * smoothstep(0.55, 1, i / Math.max(1, n - 1)))
+    const widthAt = (u) =>
+      width * (1 - 0.25 * smoothstep(0.5, 1, along(u))) * (0.5 + 0.5 * smoothstep(length, length - 1.4, u))
+
+    // Gusti uzorci duž putanje; između njih kratke duži, pa nema vidljivih spojeva.
+    const samples = []
+    for (let u = 0; u < length; u += SAMPLE) samples.push(u)
+    samples.push(length)
+    const points = samples.map((u) => ({ u, ...center(path.at(u)) }))
 
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
 
+    const trace = (dx, dy) => {
+      ctx.beginPath()
+      points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + dx, p.y + dy) : ctx.lineTo(p.x + dx, p.y + dy)))
+    }
+
     // Senka ispod tela.
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)'
     ctx.lineWidth = width + 4
-    ctx.beginPath()
-    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y + 3) : ctx.lineTo(p.x, p.y + 3)))
+    trace(0, 3)
     ctx.stroke()
 
-    // Obris pa telo, deo po deo od repa ka glavi, da prelaz boja bude gladak.
+    // Obris pa telo, od repa ka glavi, da prelaz boja i debljine bude gladak.
     for (const pass of ['dark', 'fill']) {
-      for (let i = n - 1; i > 0; i--) {
+      for (let i = points.length - 1; i > 0; i--) {
         const a = points[i]
         const b = points[i - 1]
-        const color = colorAt(i - 0.5)
-        ctx.strokeStyle = color[pass]
-        ctx.lineWidth = widthAt(i) + (pass === 'dark' ? 3 : 0)
+        const mid = (a.u + b.u) / 2
+        ctx.strokeStyle = colorAt(mid)[pass]
+        ctx.lineWidth = widthAt(mid) + (pass === 'dark' ? 3 : 0)
         ctx.beginPath()
         ctx.moveTo(a.x, a.y)
         ctx.lineTo(b.x, b.y)
@@ -263,16 +344,18 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
       }
     }
 
-    // Ljuspice: male romboidne šare duž tela.
+    // Ljuspice: male romboidne šare, po jedna na sredini svakog dela tela.
     for (let i = 1; i < n; i++) {
-      const p = points[i]
-      const q = points[i - 1]
-      const angle = Math.atan2(q.y - p.y, q.x - p.x)
-      const s = widthAt(i) * 0.2
+      const u = i - 0.5
+      if (u > length - 0.4) break
+      const p = center(path.at(u - 0.05))
+      const q = center(path.at(u + 0.05))
+      const angle = Math.atan2(p.y - q.y, p.x - q.x)
+      const s = widthAt(u) * 0.2
       ctx.save()
       ctx.translate((p.x + q.x) / 2, (p.y + q.y) / 2)
       ctx.rotate(angle)
-      ctx.fillStyle = colorAt(i).dark
+      ctx.fillStyle = colorAt(u).dark
       ctx.globalAlpha = 0.55
       ctx.beginPath()
       ctx.moveTo(-s, 0)
@@ -287,15 +370,15 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     // Svetla linija duž leđa (oblina).
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
     ctx.lineWidth = width * 0.22
-    ctx.beginPath()
-    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y - width * 0.14) : ctx.lineTo(p.x, p.y - width * 0.14)))
+    trace(0, -width * 0.14)
     ctx.stroke()
 
     // Glava.
+    // Pravac glave se čita malo iza nje, pa se na krivini okreće postepeno, a ne skokom.
     const head = points[0]
-    const neck = points[1] ?? { x: head.x - dir.x, y: head.y - dir.y }
+    const neck = center(path.at(Math.min(length, 0.35)))
     let angle = Math.atan2(head.y - neck.y, head.x - neck.x)
-    if (head.x === neck.x && head.y === neck.y) angle = Math.atan2(dir.y, dir.x)
+    if (Math.hypot(head.x - neck.x, head.y - neck.y) < 0.5) angle = Math.atan2(dir.y, dir.x)
 
     ctx.translate(head.x, head.y)
     ctx.rotate(angle)

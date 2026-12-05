@@ -3,34 +3,34 @@ import { matches } from './keys.js'
 /*
  * Logika Shortcut Hero-a, bez React-a i DOM-a.
  *
- * Pločice padaju odozgo nadole kroz jednu kolonu ka liniji pogotka pri dnu.
- * Prozori pogotka su u sekundama (a ne u pikselima), pa je težina ista bez
- * obzira na visinu ekrana. Pločice dolaze jedna po jedna, pa je u zoni uvek
- * najviše jedna. update() i press() vraćaju niz događaja; komponenta
- * ih pretvara u skor i zvuk.
+ * Sve je u vremenu, ne u pikselima: svaka pločica ima trenutak `hitTime` kada
+ * stiže do linije pogotka, a crtanje samo pretvara "koliko još sekundi" u
+ * dubinu na stazi. Pločice dolaze jedna po jedna, pa je u zoni uvek najviše
+ * jedna. update() i press() vraćaju niz događaja; komponenta ih pretvara u
+ * skor, zvuk i efekte.
  */
 
-export const TILE_HEIGHT = 112 // px, okvirna visina pločice (za ulazak i izlazak sa ekrana)
-export const ZONE_POSITION = 0.88 // udeo visine trake, meren odozgo
-
 export const GRADES = [
-  { id: 'perfect', label: 'Perfect', window: 0.1, points: 150 },
-  { id: 'great', label: 'Great', window: 0.2, points: 100 },
-  { id: 'good', label: 'Good', window: 0.35, points: 60 },
+  { id: 'perfect', label: 'Perfect', window: 0.14, points: 150 },
+  { id: 'great', label: 'Great', window: 0.28, points: 100 },
+  { id: 'good', label: 'Good', window: Infinity, points: 60 },
 ]
-export const HIT_WINDOW = GRADES.at(-1).window
-const EARLY_WINDOW = 0.9 // pritisak tačne prečice ovoliko pre zone računa se kao "prerano"
-export const WRONG_PENALTY = 25
-const FIRST_TILE_DELAY = 2.5 // sekunde dok prva pločica ne stigne do zone
-const RESOLVED_LINGER = 0.6 // koliko pogođena pločica ostaje na ekranu (animacija)
+// Prozor pogotka je nesimetričan: malo ranije se prašta više nego kasnije.
+export const HIT_EARLY = 0.55
+export const HIT_LATE = 0.4
+const EARLY_WINDOW = 1.4 // tačna prečica ovoliko pre zone: "prerano", bez kazne
+export const WRONG_PENALTY = 10
+const FIRST_HIT = 3.2 // sekunde do prve pločice (vidi se već tokom odbrojavanja)
+const HARD_AFTER = 18 // posle ovoliko sekundi stižu i prečice sa 3+ tastera
+const RESOLVED_LINGER = 0.7
 
-// Brzina je udeo visine trake u sekundi; raste postepeno tokom partije
-// (put od vrha do linije: ~5 s na početku, ~2.4 s na kraju).
-const speedFactor = (t) => 0.18 + 0.0033 * t
-const spawnInterval = (t) => Math.max(1.3, 2.7 - 0.024 * t)
+/** Koliko sekundi pločica putuje od horizonta do linije: sporo na početku, brže kasnije. */
+export const lookahead = (t) => Math.max(3.3, 5.6 - 0.04 * t)
+const spawnInterval = (t) => Math.max(1.75, 3.1 - 0.024 * t)
 
-/** Množilac za combo: x1, pa +0.5 na svakih 10 uzastopnih pogodaka, najviše x3. */
-export const comboMultiplier = (combo) => Math.min(3, 1 + Math.floor(combo / 10) * 0.5)
+export const COMBO_STEP = 8
+/** Množilac za combo: x1, pa +0.5 na svakih COMBO_STEP uzastopnih pogodaka, najviše x3. */
+export const comboMultiplier = (combo) => Math.min(3, 1 + Math.floor(combo / COMBO_STEP) * 0.5)
 
 function shuffle(items) {
   const result = [...items]
@@ -44,26 +44,27 @@ function shuffle(items) {
 export function createEngine(initialShortcuts) {
   let shortcuts = initialShortcuts
   let elapsed = 0
-  let height = 0
-  let spawnTimer = 0
+  let nextHit = FIRST_HIT
   let nextId = 0
   let tiles = []
   let bag = []
+  let bagHard = false
   let lastShortcutId = null
   let combo = 0
   let maxCombo = 0
   const stats = { perfect: 0, great: 0, good: 0, missed: 0, early: 0, wrong: 0 }
   const learned = new Map() // id -> { action, keys, hits }
 
-  const speed = () => speedFactor(elapsed) * height
-  const zoneY = () => height * ZONE_POSITION
-  /** Pozitivno: pločica tek dolazi; negativno: prošla je centar zone. */
-  const timeToZone = (tile) => (zoneY() - tile.y) / speed()
+  const timeToZone = (tile) => tile.hitTime - elapsed
 
   // "Vreća" prečica: svaka se pojavi jednom pre nego što krene ponavljanje.
+  // Na početku samo kratke prečice (do dva tastera), kasnije sve.
   function drawShortcut() {
-    if (bag.length === 0) {
-      bag = shuffle(shortcuts)
+    const hard = elapsed >= HARD_AFTER
+    if (bag.length === 0 || hard !== bagHard) {
+      bagHard = hard
+      const pool = hard ? shortcuts : shortcuts.filter((s) => s.keys.length <= 2)
+      bag = shuffle(pool.length > 0 ? pool : shortcuts)
       if (bag.length > 1 && bag.at(-1).id === lastShortcutId) bag.unshift(bag.pop())
     }
     const shortcut = bag.pop()
@@ -71,21 +72,28 @@ export function createEngine(initialShortcuts) {
     return shortcut
   }
 
-  function spawn(y) {
+  function spawn(hitTime) {
     tiles.push({
       id: nextId++,
       shortcut: drawShortcut(),
-      y,
+      hitTime,
       state: 'pending',
       grade: null,
       resolvedAt: 0,
-      shakes: 0,
+      shakeAt: -1,
     })
   }
 
   /** Najbliža pločica koja još može da se pogodi. */
   function target() {
-    return tiles.find((tile) => tile.state === 'pending' && timeToZone(tile) >= -HIT_WINDOW) ?? null
+    return tiles.find((tile) => tile.state === 'pending' && timeToZone(tile) >= -HIT_LATE) ?? null
+  }
+
+  function fill() {
+    while (nextHit - elapsed <= lookahead(elapsed)) {
+      spawn(nextHit)
+      nextHit += spawnInterval(nextHit)
+    }
   }
 
   return {
@@ -97,26 +105,13 @@ export function createEngine(initialShortcuts) {
       bag = []
     },
 
-    update(dt, trackHeight) {
-      height = trackHeight
-      if (height <= 0) return []
+    update(dt) {
       const events = []
       elapsed += dt
+      fill()
 
-      if (nextId === 0) {
-        spawn(zoneY() - speed() * FIRST_TILE_DELAY)
-        spawnTimer = spawnInterval(elapsed)
-      }
-      spawnTimer -= dt
-      if (spawnTimer <= 0) {
-        spawn(-TILE_HEIGHT / 2)
-        spawnTimer += spawnInterval(elapsed)
-      }
-
-      const dy = speed() * dt
       for (const tile of tiles) {
-        tile.y += dy
-        if (tile.state === 'pending' && timeToZone(tile) < -HIT_WINDOW) {
+        if (tile.state === 'pending' && timeToZone(tile) < -HIT_LATE) {
           tile.state = 'missed'
           tile.resolvedAt = elapsed
           stats.missed++
@@ -125,11 +120,7 @@ export function createEngine(initialShortcuts) {
         }
       }
 
-      tiles = tiles.filter(
-        (tile) =>
-          tile.y < height + TILE_HEIGHT &&
-          !(tile.state === 'hit' && elapsed - tile.resolvedAt > RESOLVED_LINGER),
-      )
+      tiles = tiles.filter((tile) => tile.state === 'pending' || elapsed - tile.resolvedAt < RESOLVED_LINGER)
       return events
     },
 
@@ -140,15 +131,14 @@ export function createEngine(initialShortcuts) {
       if (t > EARLY_WINDOW) return [] // ništa nije blizu zone: pritisak se ignoriše
 
       if (!matches(tile.shortcut.spec, input)) {
-        tile.shakes++
+        tile.shakeAt = elapsed
         stats.wrong++
         combo = 0
         return [{ type: 'wrong', tile }]
       }
 
-      if (t > HIT_WINDOW) {
+      if (t > HIT_EARLY) {
         stats.early++
-        combo = 0
         return [{ type: 'early', tile }]
       }
 
@@ -169,23 +159,29 @@ export function createEngine(initialShortcuts) {
       return [{ type: 'hit', tile, grade, points, combo }]
     },
 
-    /** Kopija stanja za crtanje (React ne sme da dira mutabilne objekte engine-a). */
-    snapshot() {
-      if (height <= 0) return { zoneY: 0, zoneHeight: 0, tiles: [] }
+    /** Kopija stanja za crtanje (renderer ne sme da dira mutabilne objekte engine-a). */
+    view() {
+      fill()
       const active = target()
       return {
-        zoneY: zoneY(),
-        zoneHeight: speed() * HIT_WINDOW * 2,
-        tiles: tiles.map((tile) => ({
-          id: tile.id,
-          y: tile.y,
-          state: tile.state,
-          grade: tile.grade,
-          shakes: tile.shakes,
-          action: tile.shortcut.action,
-          keys: tile.shortcut.keys,
-          inZone: tile === active && Math.abs(timeToZone(tile)) <= HIT_WINDOW,
-        })),
+        elapsed,
+        lookahead: lookahead(elapsed),
+        combo,
+        multiplier: comboMultiplier(combo),
+        tiles: tiles.map((tile) => {
+          const t = timeToZone(tile)
+          return {
+            id: tile.id,
+            t,
+            state: tile.state,
+            grade: tile.grade,
+            age: tile.state === 'pending' ? 0 : elapsed - tile.resolvedAt,
+            shake: tile.shakeAt < 0 ? Infinity : elapsed - tile.shakeAt,
+            action: tile.shortcut.action,
+            keys: tile.shortcut.keys,
+            inZone: tile === active && t <= HIT_EARLY && t >= -HIT_LATE,
+          }
+        }),
       }
     },
 

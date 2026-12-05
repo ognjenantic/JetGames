@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { TILE_HEIGHT, WRONG_PENALTY, createEngine } from './engine.js'
+import { WRONG_PENALTY, createEngine } from './engine.js'
 import {
   DEFAULT_KEYMAP,
   DOUBLE_SHIFT,
@@ -9,6 +9,7 @@ import {
   isModifierKey,
   labelInput,
 } from './keys.js'
+import { createRenderer, readTheme } from './render.js'
 import { SHORTCUTS } from './shortcuts.js'
 
 const DOUBLE_SHIFT_GAP = 400 // ms između dva Shift-a
@@ -25,18 +26,18 @@ function loadKeymap() {
 }
 
 /*
- * Shortcut Hero (CLion): prečice padaju odozgo kroz jednu kolonu, a igrač
- * pritiska prečicu u trenutku kada pređe preko linije pogotka.
+ * Shortcut Hero (CLion): prečice kao 3D tasteri dolaze niz stazu u perspektivi,
+ * a igrač pritiska prečicu u trenutku kada pređu preko linije pogotka.
+ * Logika je u engine.js, crtanje u render.js.
  */
-export default function ShortcutHero({ session }) {
-  const trackRef = useRef(null)
+export default function ShortcutHero({ session, product }) {
+  const boxRef = useRef(null)
+  const canvasRef = useRef(null)
   const engineRef = useRef(null)
   const keymapRef = useRef(null)
   const [keymap, setKeymap] = useState(loadKeymap)
-  const [view, setView] = useState({ zoneY: 0, zoneHeight: 0, tiles: [] })
   const [assist, setAssist] = useState(null) // poslednja izvršena akcija (Presentation Assistant)
   const [pressed, setPressed] = useState(null) // { id, keys, ok }
-  const [flash, setFlash] = useState(null) // { id, tone }
 
   useEffect(() => {
     keymapRef.current = keymap
@@ -51,14 +52,20 @@ export default function ShortcutHero({ session }) {
   useEffect(() => {
     const engine = createEngine(SHORTCUTS[keymapRef.current])
     engineRef.current = engine
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), { reducedMotion })
     let frame
     let last = performance.now()
     let lastShift = 0
     let eventId = 0
     let pressedTimer
 
-    const height = () => trackRef.current?.clientHeight ?? 0
     const running = () => session.getState().status === 'running'
+
+    const observer = new ResizeObserver(([entry]) => {
+      renderer.resize(entry.contentRect.width, entry.contentRect.height)
+    })
+    observer.observe(boxRef.current)
 
     function apply(events) {
       if (events.length === 0) return
@@ -68,14 +75,21 @@ export default function ShortcutHero({ session }) {
           addScore(event.points, `${event.grade.label} +${event.points}`)
           setCombo(event.combo)
           sfx.play(event.grade.id === 'perfect' ? 'perfect' : 'score')
+          renderer.hit(event.grade.id)
           setAssist({ id: event.tile.id, action: event.tile.shortcut.action, keys: event.tile.shortcut.keys })
-          setFlash({ id: eventId++, tone: 'accent' })
+        } else if (event.type === 'early') {
+          sfx.play('tick')
+          renderer.early()
         } else {
           setCombo(0)
           sfx.play('miss')
-          setFlash({ id: eventId++, tone: 'danger' })
-          if (event.type === 'wrong') addScore(-WRONG_PENALTY, `Pogrešna prečica −${WRONG_PENALTY}`)
-          else popup(event.type === 'early' ? 'Prerano' : 'Promašaj', 'danger')
+          if (event.type === 'wrong') {
+            addScore(-WRONG_PENALTY, `Pogrešna prečica −${WRONG_PENALTY}`)
+            renderer.fail()
+          } else {
+            popup('Promašaj', 'danger')
+            renderer.fail('MISS')
+          }
         }
       }
       setSummary(engine.summary())
@@ -121,124 +135,32 @@ export default function ShortcutHero({ session }) {
     const loop = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
-      if (running()) apply(engine.update(dt, height()))
-      if (session.getState().status !== 'ended') setView(engine.snapshot())
+      if (running()) apply(engine.update(dt))
+      if (session.getState().status !== 'ended') renderer.draw(engine.view(), dt)
       frame = requestAnimationFrame(loop)
     }
 
-    // Prva pločica se postavlja odmah, da bi bila vidljiva i tokom odbrojavanja.
-    engine.update(0, height())
     frame = requestAnimationFrame(loop)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('contextmenu', onContextMenu)
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(pressedTimer)
+      observer.disconnect()
       engineRef.current = null
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('contextmenu', onContextMenu)
     }
-  }, [session])
+  }, [session, product])
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={trackRef} className="relative min-h-0 flex-1 overflow-hidden">
-        <Column />
-        <HitZone y={view.zoneY} height={view.zoneHeight} flash={flash} />
-        {view.tiles.map((tile) => (
-          <Tile key={tile.id} tile={tile} />
-        ))}
+      <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
+        <canvas ref={canvasRef} className="absolute inset-0" />
       </div>
 
       <StatusBar assist={assist} pressed={pressed} keymap={keymap} onKeymapChange={setKeymap} />
     </div>
-  )
-}
-
-/** Staza kojom padaju prečice, centrirana. */
-function Column() {
-  return (
-    <div className="pointer-events-none absolute inset-y-0 left-1/2 w-full max-w-xl -translate-x-1/2 border-x border-line/60 bg-ink/30" />
-  )
-}
-
-function HitZone({ y, height, flash }) {
-  if (height <= 0) return null
-  return (
-    <div
-      className="pointer-events-none absolute inset-x-0"
-      style={{ top: Math.round(y - height / 2), height: Math.round(height) }}
-    >
-      <div className="absolute inset-0 border-y border-accent/30 bg-accent/5" />
-      <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-accent/70" />
-      {flash && (
-        <div
-          key={flash.id}
-          className={`absolute inset-0 animate-zone-flash ${flash.tone === 'danger' ? 'bg-danger/40' : 'bg-accent/40'}`}
-        />
-      )}
-    </div>
-  )
-}
-
-const GRADE_LABEL = { perfect: 'Perfect', great: 'Great', good: 'Good' }
-
-const CAP_TONE = {
-  pending: 'border-line bg-raised text-fg',
-  active: 'border-accent bg-raised text-fg glow-accent',
-  hit: 'border-accent bg-raised text-accent',
-  missed: 'border-danger bg-danger/15 text-danger',
-}
-const NAME_TONE = {
-  pending: 'text-fg',
-  active: 'text-fg',
-  hit: 'text-accent',
-  missed: 'text-danger',
-}
-
-/** Jedna prečica: ikonice tastera i naziv akcije, bez okvira oko njih. */
-function Tile({ tile }) {
-  const tone = tile.state === 'pending' && tile.inZone ? 'active' : tile.state
-
-  let motion = tile.shakes > 0 ? 'animate-shake' : ''
-  if (tile.state === 'hit') motion = 'animate-card-hit'
-
-  return (
-    <div
-      className="absolute inset-x-0 top-0 flex items-center justify-center"
-      style={{
-        height: TILE_HEIGHT,
-        transform: `translateY(${Math.round(tile.y - TILE_HEIGHT / 2)}px)`,
-      }}
-    >
-      <div key={tile.shakes} className={`relative flex flex-col items-center gap-2.5 ${motion}`}>
-        {tile.state === 'hit' && (
-          <span className="absolute -top-6 font-mono text-xs font-bold text-accent">
-            {GRADE_LABEL[tile.grade]}
-          </span>
-        )}
-        <div className="flex gap-1.5">
-          {tile.keys.map((key, index) => (
-            <KeyCap key={index} tone={tone}>
-              {key}
-            </KeyCap>
-          ))}
-        </div>
-        <span className={`text-center text-[15px] leading-tight font-semibold ${NAME_TONE[tone]}`}>
-          {tile.action}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function KeyCap({ tone, children }) {
-  return (
-    <span
-      className={`grid h-12 min-w-12 place-items-center rounded-lg border border-b-[3px] px-3 font-mono text-lg leading-none font-semibold transition-colors duration-100 ${CAP_TONE[tone]}`}
-    >
-      {children}
-    </span>
   )
 }
 

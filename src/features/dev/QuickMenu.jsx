@@ -11,7 +11,7 @@ export default function QuickMenu() {
   const playProduct = useAppStore((s) => s.playProduct)
 
   return (
-    <nav className="absolute top-1/2 left-8 flex w-56 -translate-y-1/2 flex-col gap-1 rounded-2xl border border-line bg-panel p-3">
+    <nav className="absolute top-1/2 left-8 flex w-56 -translate-y-1/2 flex-col gap-1 rounded-xl border border-line-strong bg-panel p-2 shadow-2xl shadow-black/50">
       <h2 className="px-2 pb-2 font-mono text-xs text-fg-muted">{'// quick play (dev)'}</h2>
       {PRODUCTS.map((product) => (
         <button
@@ -20,11 +20,11 @@ export default function QuickMenu() {
           // Bez fokusa posle klika, da Space ne bi ponovo "kliknuo" dugme umesto da zavrti bubanj.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => playProduct(product.id)}
-          className="flex items-center gap-3 rounded-xl px-2 py-2 text-left transition duration-150 ease-out-soft outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-fg-muted"
+          className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-100 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ProductLogo product={product} size={28} />
           <span className="flex flex-col">
-            <span className="text-sm font-semibold">{product.name}</span>
+            <span className="text-[13px] font-semibold">{product.name}</span>
             <span className="font-mono text-xs text-fg-muted">{getGame(product.gameId)?.title}</span>
           </span>
         </button>

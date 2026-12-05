@@ -112,7 +112,7 @@ export default function WebStackMemory({ session, product }) {
 
     // Prva tabla postoji od početka (zatvorena tokom odbrojavanja); indeksiranje kreće sa igrom.
     const unsubscribe = session.subscribe((state, previous) => {
-      if (state.status === 'running' && previous.status !== 'running') later(peek, PEEK_DELAY)
+      if (state.status === 'running' && previous.status === 'countdown') later(peek, PEEK_DELAY)
     })
     if (running() && engine.snapshot().phase === 'idle') later(peek, PEEK_DELAY)
 

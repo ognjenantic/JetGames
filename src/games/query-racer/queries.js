@@ -26,7 +26,7 @@ LIMIT 5;`,
     concept: 'INSERT',
     result: '1 row affected',
     sql: `INSERT INTO users (email, name, created_at)
-VALUES ('ana@jetbet.dev', 'Ana', NOW());`,
+VALUES ('ana@jetbrains.dev', 'Ana', NOW());`,
   },
   {
     id: 'price-up',

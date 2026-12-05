@@ -38,14 +38,23 @@
   --color-fg-unused: #6f737a; /* "unused" inspekcija */
   --color-danger: #f75464; /* crvena za greške (IDE Dark) */
 
+  /*
+   * Kontrole po New UI Dark temi (intellij-community, expUI_dark.theme.json).
+   * Dugme: arc 8, ivica Gray5; default dugme Blue6 sa belim tekstom; fokus Blue6.
+   */
+  --color-line-strong: #43454a; /* Gray4: ivica popup-a i dijaloga */
+  --color-control: #4e5157; /* Gray5: ivica dugmeta i polja za unos */
+  --color-primary: #3574f0; /* Blue6: default dugme, fokus */
+  --color-primary-hover: #467ff2; /* Blue7 */
+  --color-primary-pressed: #366ace; /* Blue5 */
+  --color-selection: #2e436e; /* Blue2: izabran red u listi */
+
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --animate-pop-in: pop-in 0.35s var(--ease-overshoot) both;
   --animate-float-up: float-up 0.9s var(--ease-out-soft) both;
   --animate-shake: shake 0.32s var(--ease-out-soft) both;
-  --animate-card-hit: card-hit 0.5s var(--ease-out-soft) both;
-  --animate-zone-flash: zone-flash 0.45s var(--ease-out-soft) both;
   --animate-toast: toast 1.6s var(--ease-out-soft) both;
   --animate-screen-in: screen-in 0.5s var(--ease-out-soft) both;
 
@@ -73,24 +82,6 @@
     }
     75% {
       transform: translateX(-3px);
-    }
-  }
-  @keyframes card-hit {
-    from {
-      opacity: 1;
-      transform: scale(1);
-    }
-    to {
-      opacity: 0;
-      transform: scale(1.18) translateY(-12px);
-    }
-  }
-  @keyframes zone-flash {
-    from {
-      opacity: 0.55;
-    }
-    to {
-      opacity: 0;
     }
   }
   @keyframes toast {
@@ -140,6 +131,39 @@
  * pa `bg-accent`, `text-accent`, `border-accent`... automatski prate izvučeni IDE.
  * `inline` je bitan da bi se var() razrešavao na elementu, a ne na :root.
  */
+/*
+ * Registrovane promenljive akcenta: tako se boja proizvoda menja glatkim prelazom
+ * (npr. kada bubanj stane), umesto skokom. Prelaz je na `.product-theme`.
+ */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9da0a8;
+}
+@property --accent-from {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9da0a8;
+}
+@property --accent-via {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #6f737a;
+}
+@property --accent-to {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #393b40;
+}
+
+.product-theme {
+  transition:
+    --accent 0.9s var(--ease-out-soft),
+    --accent-from 0.9s var(--ease-out-soft),
+    --accent-via 0.9s var(--ease-out-soft),
+    --accent-to 0.9s var(--ease-out-soft);
+}
+
 @theme inline {
   --color-accent: var(--accent);
   --color-accent-from: var(--accent-from);
@@ -163,6 +187,14 @@
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
     0 0 32px -4px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Sjaj glavnog dugmeta u boji proizvoda. */
+@utility glow-button {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 0 24px -2px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 48px -8px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 @utility text-accent-gradient {

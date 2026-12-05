@@ -6,64 +6,71 @@ const logoUrl = (id) => logoUrls[`../../assets/agents/${id}.svg`]
 
 /*
  * Agent Chase (Air): kursor skuplja zadatke u lavirintu, a AI agenti ga love.
- * Agenti su stilizovani (boja i ime), bez zvaničnih logotipa drugih kompanija.
+ * Agenti su tamne pločice u boji agenta sa logotipom iz src/assets/agents/.
  *
  * Igra crta na canvas-u i ima sopstvenu rAF petlju; sesiju samo čita (status) i javlja događaje.
  */
 
-// '#' zid, '.' zadatak. Svi lavirinti su 19x11, a igrač kreće sa (9, 7).
+// '#' zid, '.' zadatak. Svi lavirinti su 23x13 (bez slepih ulica), a igrač kreće sa (11, 9).
 const MAZES = [
   [
-    '###################',
-    '#........#........#',
-    '#.##.###.#.###.##.#',
-    '#.................#',
-    '#.##.#.#####.#.##.#',
-    '#....#...#...#....#',
-    '#.##.#.#####.#.##.#',
-    '#.................#',
-    '#.##.###.#.###.##.#',
-    '#........#........#',
-    '###################',
+    '#######################',
+    '#..........#..........#',
+    '#.###.####.#.####.###.#',
+    '#.....................#',
+    '#.###.#.#######.#.###.#',
+    '#.....#....#....#.....#',
+    '###.#.####.#.####.#.###',
+    '#...#.............#...#',
+    '#.###.#.#######.#.###.#',
+    '#.....#.........#.....#',
+    '#.###.####.#.####.###.#',
+    '#.....................#',
+    '#######################',
   ],
   [
-    '###################',
-    '#.....#.....#.....#',
-    '#.###.#.###.#.###.#',
-    '#.................#',
-    '#.#.##.#####.##.#.#',
-    '#...#.........#...#',
-    '#.#.##.#####.##.#.#',
-    '#.................#',
-    '#.###.#.###.#.###.#',
-    '#.....#.....#.....#',
-    '###################',
+    '#######################',
+    '#.....#.........#.....#',
+    '#.###.#.###.###.#.###.#',
+    '#.....................#',
+    '#.#.###.#######.###.#.#',
+    '#.#.....#.....#.....#.#',
+    '#...###.#.###.#.###...#',
+    '#.#.....#.....#.....#.#',
+    '#.#.###.#.###.#.###.#.#',
+    '#.....................#',
+    '#.###.#.###.###.#.###.#',
+    '#.....#.........#.....#',
+    '#######################',
   ],
   [
-    '###################',
-    '#.................#',
-    '#.#.#.#.###.#.#.#.#',
-    '#.................#',
-    '#.##.#.##.##.#.##.#',
-    '#.....#.....#.....#',
-    '#.##.#.##.##.#.##.#',
-    '#.................#',
-    '#.#.#.#.###.#.#.#.#',
-    '#.................#',
-    '###################',
+    '#######################',
+    '#.....................#',
+    '#.#.##.#.#####.#.##.#.#',
+    '#.#....#...#...#....#.#',
+    '#.####.###.#.###.####.#',
+    '#.....................#',
+    '#.##.#.##.###.##.#.##.#',
+    '#....#...........#....#',
+    '#.##.#.###.#.###.#.##.#',
+    '#.....................#',
+    '#.#.###.#.###.#.###.#.#',
+    '#.....................#',
+    '#######################',
   ],
 ]
 let maze = MAZES[0]
 const ROWS = MAZES[0].length
 const COLS = MAZES[0][0].length
 
-const PLAYER_START = { x: 9, y: 7 }
+const PLAYER_START = { x: 11, y: 9 }
+// `release`: posle koliko sekundi agent krene; `chase`: koliko često bira najkraći put do igrača (ostalo nasumično).
 const AGENTS = [
-  { name: 'Codex', logo: 'codex', color: '#e6e8ec', home: { x: 1, y: 1 }, release: 1.5, chase: 0.8 },
-  { name: 'Gemini', logo: 'gemini', color: '#6ea8ff', home: { x: 17, y: 1 }, release: 1.5, chase: 0.65 },
-  { name: 'Copilot', logo: 'copilot', color: '#b388ff', home: { x: 1, y: 9 }, release: 10, chase: 0.75 },
-  { name: 'Claude', logo: 'claude', color: '#ff9b6b', home: { x: 17, y: 9 }, release: 20, chase: 0.7 },
-  { name: 'Junie', logo: 'junie', color: '#ff4fa3', home: { x: 8, y: 1 }, release: 30, chase: 0.85 },
+  { name: 'Codex', logo: 'codex', color: '#e6e8ec', home: { x: 1, y: 1 }, release: 3, chase: 0.55 },
+  { name: 'Gemini', logo: 'gemini', color: '#6ea8ff', home: { x: 21, y: 1 }, release: 6, chase: 0.45 },
+  { name: 'Copilot', logo: 'copilot', color: '#b388ff', home: { x: 1, y: 11 }, release: 15, chase: 0.5 },
+  { name: 'Claude', logo: 'claude', color: '#ff9b6b', home: { x: 21, y: 11 }, release: 25, chase: 0.5 },
+  { name: 'Junie', logo: 'junie', color: '#ff4fa3', home: { x: 11, y: 3 }, release: 35, chase: 0.6 },
 ]
 
 const DIRS = [
@@ -73,11 +80,13 @@ const DIRS = [
   { dx: 0, dy: -1 },
 ]
 
-const PLAYER_SPEED = 6.2 // polja u sekundi
-const AGENT_SPEED = 4.4
-const MAX_AGENT_SPEED = 6.2
+const PLAYER_SPEED = 6.5 // polja u sekundi
+const AGENT_SPEED = 3.9
+const AGENT_SPEED_PER_LEVEL = 0.3
+const MAX_AGENT_SPEED = 5.6 // agenti su uvek sporiji od igrača
 const LIVES = 3
-const INVULNERABLE = 2 // s posle udarca
+const INVULNERABLE = 3 // s posle udarca
+const HIT_RADIUS = 0.5 // u poljima
 const HIT_PENALTY = -75
 const LEVEL_BONUS = 250
 const INTRO_TIME = 1.6 // s
@@ -105,6 +114,18 @@ function distanceMap(sx, sy) {
     }
   }
   return dist
+}
+
+/** Najbliže prohodno polje (npr. kućica agenta koja je u nekom lavirintu zid). */
+function nearestOpen({ x, y }) {
+  for (let r = 0; r < COLS; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !isWall(x + dx, y + dy)) return { x: x + dx, y: y + dy }
+      }
+    }
+  }
+  return { x, y }
 }
 
 /** Entitet se kreće polje po polje: (tx, ty) je polje sa kog kreće, `prog` je napredak ka sledećem. */
@@ -180,7 +201,7 @@ export default function AgentChase({ session, product }) {
     const resetPositions = () => {
       player = makeEntity(PLAYER_START)
       want = { dx: 0, dy: 0 }
-      agents = AGENTS.map((a) => ({ ...a, ...makeEntity(a.home), wait: a.release }))
+      agents = AGENTS.map((a) => ({ ...a, ...makeEntity(nearestOpen(a.home)), wait: a.release }))
       distKey = ''
     }
 
@@ -241,7 +262,7 @@ export default function AgentChase({ session, product }) {
         a.wait -= dt
         return
       }
-      const speed = Math.min(AGENT_SPEED + level * 0.35, MAX_AGENT_SPEED)
+      const speed = Math.min(AGENT_SPEED + level * AGENT_SPEED_PER_LEVEL, MAX_AGENT_SPEED)
       if (a.dx === 0 && a.dy === 0) chooseDir(a)
       a.prog += speed * dt
       while (a.prog >= 1) {
@@ -332,7 +353,7 @@ export default function AgentChase({ session, product }) {
         for (const a of agents) {
           if (a.wait > 0) continue
           const ap = posOf(a)
-          if (Math.hypot(ap.x - p.x, ap.y - p.y) < 0.6) {
+          if (Math.hypot(ap.x - p.x, ap.y - p.y) < HIT_RADIUS) {
             onHit()
             return
           }

@@ -7,7 +7,7 @@ import { create } from 'zustand'
  *     ^                        |                                          |
  *     +--------goToMenu--------+------------------------------------------+
  *
- * 'leaderboard' je dostupan iz menija i sa ekrana rezultata.
+ * 'leaderboard' je dostupan iz menija i sa ekrana rezultata. Iz igre se izlazi u meni preko pauze.
  */
 export const SCREEN = {
   MENU: 'menu',
@@ -21,11 +21,14 @@ export const useAppStore = create((set) => ({
   screen: SCREEN.MENU,
   productId: null, // poslednji izvučeni IDE; određuje temu i sprečava ponavljanje
   result: null, // { gameId, score, reason, timeLeft, summary }
+  run: 0, // broj pokrenutih partija; nova partija (i restart iz pauze) = nova sesija
 
+  /** Bubanj je stao: tema prelazi na izvučeni proizvod, a banner dolazi posle kratkog prikaza. */
+  revealProduct: (productId) => set({ productId }),
   selectProduct: (productId) => set({ productId, screen: SCREEN.BANNER }),
-  startGame: () => set({ screen: SCREEN.GAME, result: null }),
+  startGame: () => set((s) => ({ screen: SCREEN.GAME, result: null, run: s.run + 1 })),
   /** Samo za testiranje (QuickMenu): preskače bubanj i banner. */
-  playProduct: (productId) => set({ productId, screen: SCREEN.GAME, result: null }),
+  playProduct: (productId) => set((s) => ({ productId, screen: SCREEN.GAME, result: null, run: s.run + 1 })),
   finishGame: (result) => set({ result, screen: SCREEN.RESULTS }),
   goToMenu: () => set({ screen: SCREEN.MENU }),
   openLeaderboard: () => set({ screen: SCREEN.LEADERBOARD }),

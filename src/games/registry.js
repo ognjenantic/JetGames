@@ -18,8 +18,9 @@ export const GAMES = {
   'shortcut-hero': {
     id: 'shortcut-hero',
     title: 'Shortcut Hero',
-    rules: 'Pritisni tačnu prečicu u trenutku kada kartica pređe preko zone pogotka.',
-    controls: [{ keys: ['Ctrl', 'Alt', 'Shift', '…'], label: 'Prečice sa kartica' }],
+    rules:
+      'Pritisni tačnu prečicu kada taster stigne do svetleće linije (tada zasvetli zeleno). Malo ranije se prašta, a pogrešna prečica prekida combo.',
+    controls: [{ keys: ['Ctrl', 'Alt', 'Shift', '…'], label: 'Prečice sa tastera na stazi' }],
     Component: lazy(() => import('./shortcut-hero/index.jsx')),
   },
   'garbage-collector': {

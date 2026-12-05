@@ -110,7 +110,7 @@ export default function QueryRacer({ session }) {
           setLog((current) => [...current, { ...entry, n: current.length, time: clock() }].slice(-LOG_VISIBLE))
           setStatus({ id: statusId++, tone: 'ok', text: `${entry.result} in ${entry.ms} ms` })
           nextTimer = setTimeout(() => {
-            if (session.getState().status !== 'running') return
+            if (session.getState().status === 'ended') return
             if (engine.next()) {
               setStatus(null)
               setView(engine.snapshot())
@@ -265,7 +265,7 @@ function TabBar({ query, index, total }) {
         </span>
         <span className="flex items-center gap-1.5">
           <DatabaseIcon />
-          jetbet@localhost
+          jetbrains@localhost
         </span>
       </div>
     </div>
@@ -282,7 +282,7 @@ function OutputPanel({ log }) {
         log.map((entry) => (
           <p key={entry.n} className="flex animate-pop-in gap-2 leading-6">
             <span className="shrink-0 text-fg-unused">[{entry.time}]</span>
-            <span className="shrink-0 text-fg-muted">jetbet&gt;</span>
+            <span className="shrink-0 text-fg-muted">jetbrains&gt;</span>
             <span className="min-w-0 truncate text-fg">{entry.sql.split('\n')[0]}</span>
             <span className="shrink-0 text-accent">
               {entry.result} in {entry.ms} ms

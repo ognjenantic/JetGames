@@ -1,14 +1,23 @@
+/*
+ * Dugme po New UI Dark temi: ravno, radijus 8, bez gradijenta i pomeranja na hover.
+ * `primary` je glavno dugme u boji izvučenog proizvoda, sa blagim sjajem; `ghost` je obično IDE dugme.
+ */
 const VARIANTS = {
   primary:
-    'bg-accent-gradient text-ink font-bold shadow-lg shadow-black/30 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-xl',
-  ghost: 'border border-line bg-raised/70 text-fg backdrop-blur hover:-translate-y-0.5 hover:border-accent hover:text-accent',
+    'border border-accent bg-accent font-semibold text-ink glow-button hover:brightness-110 active:brightness-90',
+  ghost: 'border border-control bg-panel text-fg hover:bg-raised active:bg-line-strong',
 }
 
-export default function Button({ variant = 'primary', className = '', ...props }) {
+const SIZES = {
+  md: 'h-9 px-5 text-[13px]',
+  lg: 'h-11 px-7 text-[15px]',
+}
+
+export default function Button({ variant = 'primary', size = 'md', className = '', ...props }) {
   return (
     <button
       type="button"
-      className={`cursor-pointer rounded-2xl px-7 py-3 text-sm tracking-wider transition duration-200 ease-out-soft outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg whitespace-nowrap transition-[filter,background-color,box-shadow] duration-100 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-panel disabled:pointer-events-none disabled:border-line-strong disabled:bg-panel disabled:text-fg-unused disabled:shadow-none ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     />
   )

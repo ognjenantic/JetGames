@@ -20,7 +20,7 @@ const FADE_MASK = 'linear-gradient(to bottom, transparent 0%, black 32%, black 6
 const TIMING = {
   spin: 4200, // trenutni zalet pa dugo kočenje; poslednja ikona pre cilja "skoro" stane (near-miss)
   settle: 380, // dolazak na cilj posle prebačaja ili podbačaja (bounce)
-  reveal: 900, // pauza na pobedniku pre prelaska na banner
+  reveal: 1300, // pauza na pobedniku pre prelaska na banner (za to vreme tema pređe u boju pobednika)
 }
 const REDUCED_TIMING = { spin: 500, settle: 0, reveal: 600 }
 const STOP_DURATION = 450 // brzo kočenje kada korisnik pritisne Space tokom okretanja
@@ -82,12 +82,13 @@ const prefersReducedMotion =() => window.matchMedia?.('(prefers-reduced-motion: 
 
 /*
  * Ishod se bira unapred preko pickProduct(), animacija ga samo "odigra",
- * a na kraju (posle kratkog prikaza pobednika) se pozove onResult(product).
+ * čim bubanj stane zove se onLand(product) (tema prelazi na izvučeni proizvod),
+ * a posle kratkog prikaza pobednika onResult(product).
  *
  * Bubanj je beskonačna traka: ikona sa indeksom k stoji u centru kada je offset === k * STEP,
  * a crtaju se samo ikone oko trenutne pozicije.
  */
-export default function SlotReel({ previousId, onResult }) {
+export default function SlotReel({ previousId, onLand, onResult }) {
   const startIndex = Math.max(0, PRODUCTS.findIndex((product) => product.id === previousId))
 
   const [offset, setOffset] = useState(startIndex * STEP)
@@ -100,11 +101,13 @@ export default function SlotReel({ previousId, onResult }) {
   const idleFrameRef = useRef(0)
   const timeoutRef = useRef(0)
   const onResultRef = useRef(onResult)
+  const onLandRef = useRef(onLand)
   const stopRequestedRef = useRef(false)
 
   useEffect(() => {
     onResultRef.current = onResult
-  }, [onResult])
+    onLandRef.current = onLand
+  }, [onResult, onLand])
 
   useEffect(
     () => () => {
@@ -206,6 +209,7 @@ export default function SlotReel({ previousId, onResult }) {
       setPhase('landed')
       setWinnerIndex(target)
       sfx.play('win')
+      onLandRef.current?.(product)
       timeoutRef.current = setTimeout(() => onResultRef.current(product), timing.reveal)
     }
 
@@ -256,7 +260,7 @@ export default function SlotReel({ previousId, onResult }) {
           })}
         </div>
       </div>
-      <Button onClick={spin} disabled={phase !== 'idle'}>
+      <Button size="lg" className="min-w-40" onClick={spin} disabled={phase !== 'idle'}>
         SPIN
       </Button>
     </div>

@@ -7,7 +7,8 @@ export const GAME_DURATION = 60 // sekundi, zajedničko za sve igre
  * Vanilla zustand store, da bi igre sa sopstvenom petljom (canvas, rAF) mogle
  * da čitaju i pišu stanje bez React re-rendera, a HUD da se pretplati selektorima.
  *
- * status: 'countdown' -> 'running' -> 'ended'
+ * status: 'countdown' -> 'running' <-> 'paused' -> 'ended'
+ * Za vreme pauze tajmer stoji, a igre (koje rade samo dok je status 'running') miruju.
  * razlog kraja (reason): 'timeout' | 'completed' | 'failed'
  */
 export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
@@ -24,6 +25,14 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
 
     start: () => {
       if (get().status === 'countdown') set({ status: 'running' })
+    },
+
+    pause: () => {
+      if (get().status === 'running') set({ status: 'paused' })
+    },
+
+    resume: () => {
+      if (get().status === 'paused') set({ status: 'running' })
     },
 
     /** Poziva ga GameShell na svaki frejm; dt je u sekundama. */
