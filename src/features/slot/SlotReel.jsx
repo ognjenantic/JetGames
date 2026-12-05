@@ -24,9 +24,9 @@ const TIMING = {
   reveal: 900, // pauza na pobedniku pre prelaska na banner
 }
 const REDUCED_TIMING = { anticipation: 0, spin: 500, settle: 0, reveal: 600 }
-const PULL = STEP * 0.25
+const STOP_DURATION = 450 // brzo kočenje kada korisnik pritisne Space tokom okretanja
+const PULL =STEP * 0.25
 const OVERSHOOT = STEP * 0.22
-const FULL_CYCLES = 4
 const MAX_BLUR = 3
 
 const N = PRODUCTS.length
@@ -40,7 +40,7 @@ const easeInOutCubic = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2
 function reelOffset(t, from, to, timing) {
   const { anticipation, spin, settle } = timing
   const pulled = from - (anticipation ? PULL : 0)
-  const overshoot = settle ? OVERSHOOT : 0
+  const overshoot = settle ? (timing.overshoot ?? OVERSHOOT) : 0
 
   if (t < anticipation) return from - PULL * easeOutQuad(t / anticipation)
   t -= anticipation
@@ -50,7 +50,39 @@ function reelOffset(t, from, to, timing) {
   return to
 }
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const rand = (min, max) => min + Math.random() * (max - min)
+
+/*
+ * Svako okretanje je drugačije, kao na pravim aparatima: najčešće srednje trajanje,
+ * ponekad brzo "škljocne", a ponekad se dugo "zateže" pre nego što stane.
+ */
+function randomTiming() {
+  const roll = Math.random()
+  let spin
+  let cycles
+  if (roll < 0.2) {
+    spin = rand(1500, 2000) // brzo
+    cycles = 3
+  } else if (roll < 0.8) {
+    spin = rand(2200, 3200) // normalno
+    cycles = Math.round(rand(4, 5))
+  } else {
+    spin = rand(3800, 5200) // dugo zatezanje
+    cycles = Math.round(rand(6, 8))
+  }
+  return {
+    timing: {
+      anticipation: rand(150, 320),
+      spin,
+      settle: rand(280, 520),
+      reveal: TIMING.reveal,
+      overshoot: STEP * rand(0.12, 0.34),
+    },
+    cycles,
+  }
+}
+
+const prefersReducedMotion =() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /*
  * Ishod se bira unapred preko pickProduct(), animacija ga samo "odigra",
@@ -71,6 +103,7 @@ export default function SlotReel({ previousId, onResult }) {
   const frameRef = useRef(0)
   const timeoutRef = useRef(0)
   const onResultRef = useRef(onResult)
+  const stopRequestedRef = useRef(false)
 
   useEffect(() => {
     onResultRef.current = onResult
@@ -88,8 +121,8 @@ export default function SlotReel({ previousId, onResult }) {
     if (phase !== 'idle') return
 
     const product = pickProduct(previousId)
-    const timing = prefersReducedMotion() ? REDUCED_TIMING : TIMING
-    const cycles = timing === TIMING ? FULL_CYCLES : 1
+    const reduced = prefersReducedMotion()
+    const { timing, cycles } = reduced ? { timing: REDUCED_TIMING, cycles: 1 } : randomTiming()
 
     // Prvi indeks posle `cycles` punih krugova na kom stoji izvučeni proizvod.
     const from = offsetRef.current
@@ -97,20 +130,42 @@ export default function SlotReel({ previousId, onResult }) {
     const targetSlot = PRODUCTS.indexOf(product)
     let target = current + cycles * N
     target += (((targetSlot - target) % N) + N) % N
-    const to = target * STEP
+    let to = target * STEP
 
     const total = timing.anticipation + timing.spin + timing.settle
     let startTime = null
     let lastTime = null
     let lastTick = current
+    let stop = null // { start, from } kada korisnik zaustavi bubanj
 
+    stopRequestedRef.current = false
     setPhase('spinning')
     setWinnerIndex(null)
 
     const frame = (now) => {
       startTime ??= now
-      const t = Math.min(now - startTime, total)
-      const value = reelOffset(t, from, to, timing)
+
+      // Zaustavljanje: umesto skoka, brzo kočenje do prvog sledećeg mesta izvučenog proizvoda.
+      if (stopRequestedRef.current && !stop) {
+        const stopFrom = offsetRef.current
+        const next = Math.floor(stopFrom / STEP) + 1
+        target = next + ((((targetSlot - next) % N) + N) % N)
+        to = target * STEP
+        stop = { start: now, from: stopFrom }
+      }
+
+      let t
+      let value
+      let done
+      if (stop) {
+        t = Math.min(now - stop.start, STOP_DURATION)
+        value = stop.from + (to - stop.from) * easeOutSpin(t / STOP_DURATION)
+        done = t >= STOP_DURATION
+      } else {
+        t = Math.min(now - startTime, total)
+        value = reelOffset(t, from, to, timing)
+        done = t >= total
+      }
 
       // Zamućenje prati brzinu bubnja.
       const velocity = lastTime === null ? 0 : Math.abs(value - offsetRef.current) / Math.max(1, now - lastTime)
@@ -127,7 +182,7 @@ export default function SlotReel({ previousId, onResult }) {
       setOffset(value)
       setBlur(Math.min(MAX_BLUR, velocity * 0.9))
 
-      if (t < total) {
+      if (!done) {
         frameRef.current = requestAnimationFrame(frame)
         return
       }
@@ -146,11 +201,12 @@ export default function SlotReel({ previousId, onResult }) {
     const onKeyDown = (event) => {
       if (event.code !== 'Space' || event.repeat) return
       event.preventDefault()
-      spin()
+      if (phase === 'spinning') stopRequestedRef.current = true
+      else spin()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [spin])
+  }, [spin, phase])
 
   const centerIndex = Math.round(offset / STEP)
   const visible = []
