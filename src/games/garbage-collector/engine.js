@@ -34,6 +34,9 @@ const SHOT = { w: 4, h: 18, speed: 920 }
 const COOLDOWN = 0.3
 const RAPID_COOLDOWN = 0.14
 const MAX_SHOTS = 2
+// Kratak tap na pucanje se pamti ovoliko sekundi: ne gubi se ni kad je pritisnut i pušten
+// između dva frejma, ni kad stigne malo pre kraja cooldown-a.
+const FIRE_BUFFER = 0.15
 const BOLT = { w: 10, h: 22 }
 const INVULN = 1.8
 const CATCH_POINTS = 15
@@ -89,6 +92,8 @@ const makeBunkers = () =>
 export function createEngine() {
   const player = { x: WORLD_W / 2, alive: true, invuln: 0, flash: 0 }
   const keys = { left: false, right: false, fire: false }
+  let lastDir = 0 // poslednji pritisnut pravac (-1 levo, 1 desno), kad se drže oba
+  let fireBuffer = 0
   let shots = []
   let bolts = []
   let invaders = []
@@ -234,12 +239,16 @@ export function createEngine() {
     player.invuln = Math.max(0, player.invuln - dt)
     player.flash = Math.max(0, player.flash - dt)
     if (!player.alive) return
-    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
+    const dir = keys.left && keys.right ? lastDir : (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
     const half = PLAYER_W / 2 + 6
     player.x = clamp(player.x + dir * PLAYER_SPEED * dt, half, WORLD_W - half)
     cooldown -= dt
     const limit = power > 0 ? MAX_SHOTS * 2 : MAX_SHOTS
-    if (keys.fire && cooldown <= 0 && shots.length < limit) fire(events)
+    if ((keys.fire || fireBuffer > 0) && cooldown <= 0 && shots.length < limit) {
+      fire(events)
+      fireBuffer = 0
+    }
+    fireBuffer = Math.max(0, fireBuffer - dt)
   }
 
   function updateShots(dt, events) {
@@ -457,7 +466,14 @@ export function createEngine() {
 
   return {
     setKeys(next) {
-      Object.assign(keys, next)
+      for (const [key, down] of Object.entries(next)) {
+        if (down && !keys[key]) {
+          if (key === 'left') lastDir = -1
+          if (key === 'right') lastDir = 1
+          if (key === 'fire') fireBuffer = FIRE_BUFFER
+        }
+        keys[key] = down
+      }
     },
 
     update(dt) {

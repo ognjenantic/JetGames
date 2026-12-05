@@ -26,7 +26,8 @@ const REDUCED_TIMING = { spin: 500, settle: 0, reveal: 600 }
 const STOP_DURATION = 450 // brzo kočenje kada korisnik pritisne Space tokom okretanja
 const IDLE_SPEED = STEP / 1600 // px/ms: dok se čeka SPIN, bubanj se polako vrti (jedna ikona za 1,6 s)
 const OVERSHOOT = STEP * 0.22
-const MAX_BLUR = 3
+const MAX_BLUR = 7 // px, samo vertikalno (motion blur u pravcu okretanja)
+const BLUR_FILTER_ID = 'slot-reel-motion-blur'
 
 const N = PRODUCTS.length
 const productAt = (index) => PRODUCTS[((index % N) + N) % N]
@@ -198,7 +199,7 @@ export default function SlotReel({ previousId, onLand, onResult }) {
 
       offsetRef.current = value
       setOffset(value)
-      setBlur(Math.min(MAX_BLUR, velocity * 0.9))
+      setBlur(Math.min(MAX_BLUR, velocity * 2))
 
       if (!done) {
         frameRef.current = requestAnimationFrame(frame)
@@ -237,7 +238,13 @@ export default function SlotReel({ previousId, onLand, onResult }) {
         className="relative overflow-hidden"
         style={{ width: ICON_SIZE * 2, height: WINDOW_HEIGHT, maskImage: FADE_MASK }}
       >
-        <div className="absolute inset-0" style={{ filter: blur > 0.2 ? `blur(${blur}px)` : undefined }}>
+        {/* Zamućenje samo po vertikali: ikone se razvlače u pravcu kretanja, a ivice levo-desno ostaju oštre. */}
+        <svg width="0" height="0" className="absolute" aria-hidden="true">
+          <filter id={BLUR_FILTER_ID} x="-10%" y="-50%" width="120%" height="200%">
+            <feGaussianBlur stdDeviation={`0 ${blur.toFixed(2)}`} />
+          </filter>
+        </svg>
+        <div className="absolute inset-0" style={{ filter: blur > 0.3 ? `url(#${BLUR_FILTER_ID})` : undefined }}>
           {visible.map((k) => {
             const product = productAt(k)
             const isWinner = k === winnerIndex
@@ -251,6 +258,7 @@ export default function SlotReel({ previousId, onLand, onResult }) {
               >
                 <ProductTheme
                   product={product}
+                  animated={false}
                   className={`rounded-2xl transition duration-300 ease-overshoot ${isWinner ? 'scale-115 glow-accent' : ''}`}
                 >
                   <ProductLogo product={product} size={ICON_SIZE} />

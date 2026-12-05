@@ -132,7 +132,7 @@ export default function PythonSnake({ session }) {
 /** Desni panel: requirements.txt koji se puni pojedenim paketima. */
 function Requirements({ entries }) {
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-l border-line bg-ink/40">
+    <aside className="hidden w-52 shrink-0 flex-col border-l border-line bg-ink/40 md:flex lg:w-64">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-4 font-mono text-xs">
         <span className="grid h-4 w-4 place-items-center rounded-sm bg-raised text-[9px] text-fg-muted">
           txt
@@ -168,7 +168,7 @@ function LineNumber({ n }) {
 
 function StatusBar({ log, stats }) {
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {log ? (
           <span key={log.id} className="flex min-w-0 animate-pop-in items-center gap-2">
@@ -179,7 +179,7 @@ function StatusBar({ log, stats }) {
             </span>
           </span>
         ) : (
-          <span className="text-fg-unused">PyCharm · Python Snake</span>
+          <span className="truncate text-fg-unused">PyCharm · Python Snake</span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-4">
@@ -187,7 +187,7 @@ function StatusBar({ log, stats }) {
         <span>
           len(snake) = <span className="text-fg">{stats.length}</span>
         </span>
-        <span className="rounded-md border border-line px-2 py-0.5">Python 3.13 (.venv)</span>
+        <span className="hidden rounded-md border border-line px-2 py-0.5 lg:inline">Python 3.13 (.venv)</span>
       </span>
     </div>
   )

@@ -124,10 +124,14 @@ export function createEngine(initialShortcuts) {
       return events
     },
 
-    press(input) {
+    /**
+     * late: koliko je sekundi prošlo od poslednjeg update-a do pritiska (vreme događaja),
+     * da ocena ne zavisi od toga kada je browser nacrtao frejm.
+     */
+    press(input, late = 0) {
       const tile = target()
       if (!tile) return []
-      const t = timeToZone(tile)
+      const t = timeToZone(tile) - late
       if (t > EARLY_WINDOW) return [] // ništa nije blizu zone: pritisak se ignoriše
 
       if (!matches(tile.shortcut.spec, input)) {

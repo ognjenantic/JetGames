@@ -57,9 +57,9 @@ export default function GameShell({ session, game, product }) {
   return (
     <div className="flex h-full flex-col">
       <TimerBar session={session} />
-      <header className="flex items-center justify-between px-8 py-4">
-        <h1 className="text-lg font-semibold">{game.title}</h1>
-        <div className="flex items-center gap-4">
+      <header className="flex items-center justify-between gap-4 px-4 py-3 md:px-6 lg:px-8 lg:py-4">
+        <h1 className="truncate text-base font-semibold lg:text-lg">{game.title}</h1>
+        <div className="flex shrink-0 items-center gap-4">
           <ScoreDisplay session={session} />
           <IconButton
             label="Pauza (Esc)"
@@ -73,7 +73,7 @@ export default function GameShell({ session, game, product }) {
           </IconButton>
         </div>
       </header>
-      <main className="relative min-h-0 flex-1 px-8 pb-8">
+      <main className="relative min-h-0 flex-1 px-3 pb-3 md:px-6 md:pb-6 lg:px-8 lg:pb-8">
         <div className="h-full overflow-hidden rounded-xl border border-line-strong bg-panel">
           <Suspense fallback={null}>
             <Game session={session} product={product} />

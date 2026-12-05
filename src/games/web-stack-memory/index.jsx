@@ -129,10 +129,10 @@ export default function WebStackMemory({ session, product }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 p-6">
+      <div className="min-h-0 flex-1 p-3 md:p-6">
         <div
           key={view.round}
-          className="mx-auto grid h-full max-w-6xl animate-pop-in gap-3"
+          className="mx-auto grid h-full max-w-6xl animate-pop-in gap-2 md:gap-3"
           style={{
             gridTemplateColumns: `repeat(${view.cols}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -146,7 +146,7 @@ export default function WebStackMemory({ session, product }) {
               peek={view.phase === 'peek'}
               hinted={view.hint === card.id}
               disabled={view.phase !== 'play' && view.phase !== 'wrong'}
-              onClick={() => controlsRef.current?.click(card.id)}
+              onPress={() => controlsRef.current?.click(card.id)}
             />
           ))}
         </div>
@@ -165,7 +165,7 @@ const FACE_TONE = {
   wrong: 'border-danger',
 }
 
-function Card({ card, product, peek, hinted, disabled, onClick }) {
+function Card({ card, product, peek, hinted, disabled, onPress }) {
   const faceUp = peek || card.state !== 'hidden'
   const clickable = !disabled && card.state === 'hidden'
 
@@ -173,14 +173,22 @@ function Card({ card, product, peek, hinted, disabled, onClick }) {
     <button
       type="button"
       // Bez fokusa: klik ne sme da ostavi fokus koji bi Space/Enter ponovo "kliknuo".
+      // Okreće se na pritisak (ne tek na otpuštanje tastera miša), bez fokusa koji bi
+      // Space/Enter ponovo "kliknuo". Enter/Space na fokusiranoj kartici idu preko onClick-a.
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        onPress()
+      }}
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
+      onClick={(event) => event.detail === 0 && onPress()}
       disabled={!clickable}
+      style={{ containerType: 'size' }}
       aria-label={faceUp ? label(card) : 'Zatvorena kartica'}
       className={`group relative min-h-0 perspective-distant ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
     >
       <div
-        className={`relative h-full w-full transition-transform duration-500 ease-out-soft transform-3d ${faceUp ? 'rotate-y-180' : ''}`}
+        className={`relative h-full w-full transition-transform duration-300 ease-out-soft transform-3d ${faceUp ? 'rotate-y-180' : ''}`}
       >
         <CardBack product={product} hinted={hinted} clickable={clickable} />
         <div
@@ -207,7 +215,7 @@ function CardBack({ product, hinted, clickable }) {
     >
       <span className="pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(circle_at_center,var(--color-line)_1px,transparent_1px)] bg-size-[14px_14px] opacity-40" />
       {product?.logo ? (
-        <img src={product.logo} alt="" className="relative h-10 w-10 opacity-40 transition-opacity duration-200 group-hover:opacity-80" />
+        <img src={product.logo} alt="" className="relative h-[min(2.5rem,30cqmin)] w-[min(2.5rem,30cqmin)] opacity-40 transition-opacity duration-200 group-hover:opacity-80" />
       ) : (
         <span className="relative font-mono text-lg font-bold text-fg-unused">{product?.short ?? 'WS'}</span>
       )}
@@ -250,10 +258,10 @@ function TechIcon({ tech, size = 'h-12 w-12 text-base' }) {
 
 function TechFace({ tech }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2.5 p-3 text-center">
-      <TechIcon tech={tech} />
-      <span className="text-base leading-tight font-semibold">{tech.name}</span>
-      <span className="font-mono text-[11px] text-fg-muted">{tech.category}</span>
+    <div className="flex h-full flex-col items-center justify-center gap-[min(0.625rem,5cqmin)] p-[min(0.75rem,6cqmin)] text-center">
+      <TechIcon tech={tech} size="h-[min(3rem,30cqmin)] w-[min(3rem,30cqmin)] text-[length:min(1rem,10cqmin)]" />
+      <span className="text-[length:clamp(11px,10cqmin,16px)] leading-tight font-semibold">{tech.name}</span>
+      <span className="font-mono text-[length:clamp(9px,7cqmin,11px)] text-fg-muted">{tech.category}</span>
     </div>
   )
 }
@@ -262,12 +270,12 @@ function TechFace({ tech }) {
 function CodeFace({ tech }) {
   return (
     <div className="flex h-full flex-col bg-ink/60 text-left">
-      <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-line px-2.5 font-mono text-[11px] text-fg-muted">
+      <div className="flex h-[clamp(1.25rem,15cqh,1.75rem)] shrink-0 items-center gap-1.5 border-b border-line px-2.5 font-mono text-[length:clamp(9px,7cqmin,11px)] text-fg-muted">
         <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: tech.color }} />
         <span className="truncate">{tech.file}</span>
       </div>
-      <div className="flex min-h-0 flex-1 items-center p-3">
-        <code className="font-mono text-[13px] leading-[1.6] break-words whitespace-pre-wrap">
+      <div className="flex min-h-0 flex-1 items-center p-[min(0.75rem,6cqmin)]">
+        <code className="font-mono text-[length:clamp(9px,min(6.2cqi,9cqh),13px)] leading-[1.6] break-words whitespace-pre-wrap">
           {tech.tokens.map((token, index) => (
             <span key={index} style={{ color: SYNTAX[token.kind] }}>
               {token.text}
@@ -281,13 +289,13 @@ function CodeFace({ tech }) {
 
 function StatusBar({ view, last, onFindUsages }) {
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {view.phase === 'peek' ? (
           <span className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
             <span className="text-fg">Indexing…</span>
-            <span className="text-fg-unused">zapamti parove</span>
+            <span className="hidden text-fg-unused md:inline">zapamti parove</span>
           </span>
         ) : last ? (
           <span key={last.id} className="flex min-w-0 animate-pop-in items-center gap-2">
@@ -311,8 +319,8 @@ function StatusBar({ view, last, onFindUsages }) {
         )}
       </span>
 
-      <span className="flex shrink-0 items-center gap-4">
-        <span>
+      <span className="flex shrink-0 items-center gap-3 md:gap-4">
+        <span className="hidden md:inline">
           Runda <span className="text-fg">{view.round}</span>
         </span>
         <span>

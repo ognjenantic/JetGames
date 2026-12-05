@@ -49,7 +49,7 @@ export default function MenuScreen() {
             Jet<span className="text-accent-gradient">Brains</span>
           </h1>
         )}
-        <p className="text-sm tracking-[0.3em] text-fg-muted uppercase">Zavrti. Izvuci. Igraj.</p>
+        <p className="text-base text-fg-muted">Zavrti i otkrij svoj JetBrains proizvod</p>
       </header>
 
       <SlotReel

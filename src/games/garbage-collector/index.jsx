@@ -175,7 +175,7 @@ export default function GarbageCollector({ session, product }) {
 /** Statusna traka kao u IDE-u: životi, indikator memorije i aktivni GC. */
 function StatusBar({ hud }) {
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-6 border-t border-line px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-6 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex items-center gap-2">
         {Array.from({ length: START_LIVES }, (_, i) => (
           <ShipIcon key={i} lost={i >= hud.lives} />
@@ -184,7 +184,7 @@ function StatusBar({ hud }) {
 
       <HeapMeter value={hud.heap} />
 
-      <span className="flex items-center gap-3">
+      <span className="flex shrink-0 items-center gap-3">
         {hud.power && (
           <span className="animate-pop-in rounded-md border border-accent/60 px-2 py-0.5 text-accent">
             Parallel GC ×2
@@ -193,7 +193,7 @@ function StatusBar({ hud }) {
         <span>
           wave <span className="text-fg">{hud.wave}</span>
         </span>
-        <span className="rounded-md border border-line px-2 py-0.5">G1 GC</span>
+        <span className="hidden rounded-md border border-line px-2 py-0.5 md:inline">G1 GC</span>
       </span>
     </div>
   )
@@ -214,7 +214,7 @@ function ShipIcon({ lost }) {
 function HeapMeter({ value }) {
   const used = Math.round(48 + value * 360)
   return (
-    <span className="relative flex h-6 w-52 items-center justify-center overflow-hidden rounded-md border border-line">
+    <span className="relative flex h-6 w-36 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line md:w-52">
       <span
         className="absolute inset-y-0 left-0 bg-accent/20 transition-[width] duration-500 ease-out-soft"
         style={{ width: `${(used / HEAP_MB) * 100}%` }}

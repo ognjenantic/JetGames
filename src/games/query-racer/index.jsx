@@ -69,6 +69,20 @@ export default function QueryRacer({ session }) {
       return state.duration - state.timeLeft
     }
 
+    /** Sledeći upit; posle poslednjeg partija je gotova. */
+    function advance() {
+      clearTimeout(nextTimer)
+      nextTimer = null
+      if (session.getState().status === 'ended') return false
+      if (engine.next()) {
+        setStatus(null)
+        setView(engine.snapshot())
+        return true
+      }
+      session.getState().end('completed', engine.summary(elapsed()))
+      return false
+    }
+
     function onKeyDown(event) {
       const key = keyFromEvent(event)
       if (key === null) {
@@ -79,6 +93,9 @@ export default function QueryRacer({ session }) {
       // Bez podrazumevanog ponašanja: Space skroluje, ' i / otvaraju Quick Find u Firefox-u.
       event.preventDefault()
       if (event.repeat || session.getState().status !== 'running') return
+
+      // Ne čeka se pauza posle izvršavanja: ko već kuca dalje, odmah dobija sledeći upit.
+      if (nextTimer !== null && key !== EXECUTE && !advance()) return
 
       const events = engine.input(key)
       if (events.length === 0) return
@@ -109,15 +126,7 @@ export default function QueryRacer({ session }) {
           sfx.play('win')
           setLog((current) => [...current, { ...entry, n: current.length, time: clock() }].slice(-LOG_VISIBLE))
           setStatus({ id: statusId++, tone: 'ok', text: `${entry.result} in ${entry.ms} ms` })
-          nextTimer = setTimeout(() => {
-            if (session.getState().status === 'ended') return
-            if (engine.next()) {
-              setStatus(null)
-              setView(engine.snapshot())
-            } else {
-              session.getState().end('completed', engine.summary(elapsed()))
-            }
-          }, NEXT_QUERY_DELAY)
+          nextTimer = setTimeout(advance, NEXT_QUERY_DELAY)
         }
       }
       setSummary(engine.summary(elapsed()))
@@ -151,8 +160,15 @@ export default function QueryRacer({ session }) {
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 place-items-center overflow-hidden px-6 py-8">
-        <div key={view.index} className="w-full max-w-4xl animate-pop-in font-mono text-xl leading-[2.4rem]">
+      {/* Font prati prostor: najduži red (~60 znakova) staje po širini, a ceo upit po visini. */}
+      <div
+        className="grid min-h-0 flex-1 place-items-center overflow-hidden px-3 py-4 md:px-6 md:py-8"
+        style={{ containerType: 'size' }}
+      >
+        <div
+          key={view.index}
+          className="w-full max-w-4xl animate-pop-in font-mono text-[length:clamp(12px,min(2.3cqi,5cqh),20px)] leading-[1.9]"
+        >
           <Line number={1}>
             <span className="italic" style={{ color: SQL_COLORS.comment }}>
               -- {query.title}
@@ -204,7 +220,7 @@ export default function QueryRacer({ session }) {
 function Line({ number, current = false, children }) {
   return (
     <div className={`flex items-baseline rounded-lg transition-colors duration-150 ${current ? 'bg-raised/60' : ''}`}>
-      <span className={`w-14 shrink-0 pr-5 text-right text-sm select-none ${current ? 'text-fg-muted' : 'text-fg-unused'}`}>
+      <span className={`w-[3.2em] shrink-0 pr-[1.2em] text-right text-[0.7em] select-none ${current ? 'text-fg-muted' : 'text-fg-unused'}`}>
         {number}
       </span>
       <code className="min-w-0 whitespace-pre">{children}</code>
@@ -256,14 +272,14 @@ function TabBar({ query, index, total }) {
         <DatabaseIcon className="h-3.5 w-3.5 text-accent" />
         console.sql
       </div>
-      <div className="flex items-center gap-4 text-fg-muted">
+      <div className="flex min-w-0 items-center gap-3 text-fg-muted md:gap-4">
         <span key={query.id} className="animate-pop-in rounded-full border border-line px-2.5 py-0.5 text-fg">
           {query.concept}
         </span>
         <span>
           upit <span className="text-fg">{index + 1}</span>/{total}
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="hidden items-center gap-1.5 lg:flex">
           <DatabaseIcon />
           jetbrains@localhost
         </span>
@@ -274,14 +290,14 @@ function TabBar({ query, index, total }) {
 
 function OutputPanel({ log }) {
   return (
-    <div className="h-22 shrink-0 border-t border-line bg-ink/40 px-5 py-2.5 font-mono text-xs">
+    <div className="h-18 shrink-0 border-t border-line bg-ink/40 px-3 py-2 font-mono text-xs md:h-22 md:px-5 md:py-2.5">
       <p className="mb-1.5 text-fg-unused">Output</p>
       {log.length === 0 ? (
         <p className="text-fg-unused">Otkucaj upit, pa ga izvrši sa {EXECUTE_LABEL}.</p>
       ) : (
         log.map((entry) => (
           <p key={entry.n} className="flex animate-pop-in gap-2 leading-6">
-            <span className="shrink-0 text-fg-unused">[{entry.time}]</span>
+            <span className="hidden shrink-0 text-fg-unused md:inline">[{entry.time}]</span>
             <span className="shrink-0 text-fg-muted">jetbrains&gt;</span>
             <span className="min-w-0 truncate text-fg">{entry.sql.split('\n')[0]}</span>
             <span className="shrink-0 text-accent">
@@ -296,7 +312,7 @@ function OutputPanel({ log }) {
 
 function StatusBar({ status, wpm, accuracy, executed, total }) {
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {status ? (
           <span key={status.id} className="flex min-w-0 animate-pop-in items-center gap-2">
@@ -306,17 +322,17 @@ function StatusBar({ status, wpm, accuracy, executed, total }) {
             <span className={`truncate ${status.tone === 'error' ? 'text-danger' : 'text-fg'}`}>{status.text}</span>
           </span>
         ) : (
-          <span className="text-fg-unused">DataGrip · Query Racer · novi red je ↵ Enter</span>
+          <span className="truncate text-fg-unused">DataGrip · Query Racer · novi red je ↵ Enter</span>
         )}
       </span>
-      <span className="flex shrink-0 items-center gap-4">
+      <span className="flex shrink-0 items-center gap-3 md:gap-4">
         <span>
           WPM <span className="text-fg">{wpm}</span>
         </span>
         <span>
           preciznost <span className={accuracy < 90 ? 'text-danger' : 'text-fg'}>{accuracy}%</span>
         </span>
-        <span>
+        <span className="hidden md:inline">
           izvršeno <span className="text-fg">{executed}</span>/{total}
         </span>
       </span>

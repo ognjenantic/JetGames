@@ -57,6 +57,8 @@ export default function ShortcutHero({ session, product }) {
     let frame
     let last = performance.now()
     let lastShift = 0
+    // Pritisak između dva frejma: engine je u trenutku `last`, a taster je pritisnut kasnije.
+    const lateness = (event) => Math.min(0.05, Math.max(0, (event.timeStamp - last) / 1000))
     let eventId = 0
     let pressedTimer
 
@@ -95,8 +97,8 @@ export default function ShortcutHero({ session, product }) {
       setSummary(engine.summary())
     }
 
-    function press(input) {
-      const events = engine.press(input)
+    function press(input, late) {
+      const events = engine.press(input, late)
       apply(events)
       clearTimeout(pressedTimer)
       const ok = events.some((event) => event.type === 'hit')
@@ -116,7 +118,7 @@ export default function ShortcutHero({ session, product }) {
         const now = performance.now()
         if (now - lastShift < DOUBLE_SHIFT_GAP) {
           lastShift = 0
-          press(DOUBLE_SHIFT)
+          press(DOUBLE_SHIFT, lateness(event))
         } else {
           lastShift = now
         }
@@ -124,7 +126,7 @@ export default function ShortcutHero({ session, product }) {
       }
 
       lastShift = 0
-      press(inputFromEvent(event))
+      press(inputFromEvent(event), lateness(event))
     }
 
     // Shift+F10 na Windows-u otvara kontekstni meni.
@@ -166,20 +168,20 @@ export default function ShortcutHero({ session, product }) {
 
 function StatusBar({ assist, pressed, keymap, onKeymapChange }) {
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {assist ? (
-          <span key={assist.id} className="flex animate-pop-in items-center gap-2">
+          <span key={assist.id} className="flex min-w-0 animate-pop-in items-center gap-2">
             <span className="text-accent">✓</span>
-            <span className="text-fg">{assist.action}</span>
-            <span className="text-accent">{assist.keys.join(' ')}</span>
+            <span className="truncate text-fg">{assist.action}</span>
+            <span className="shrink-0 text-accent">{assist.keys.join(' ')}</span>
           </span>
         ) : (
-          <span className="text-fg-unused">CLion · Shortcut Hero</span>
+          <span className="truncate text-fg-unused">CLion · Shortcut Hero</span>
         )}
       </span>
 
-      <span className="flex items-center gap-4">
+      <span className="flex shrink-0 items-center gap-3 md:gap-4">
         {pressed ? (
           <span key={pressed.id} className="flex animate-pop-in items-center gap-1">
             {pressed.keys.map((key, index) => (
@@ -192,7 +194,7 @@ function StatusBar({ assist, pressed, keymap, onKeymapChange }) {
             ))}
           </span>
         ) : (
-          <span className="text-fg-unused">pritisni prečicu…</span>
+          <span className="hidden text-fg-unused md:inline">pritisni prečicu…</span>
         )}
         <KeymapSwitch value={keymap} onChange={onKeymapChange} />
       </span>

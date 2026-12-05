@@ -90,7 +90,8 @@ const HIT_RADIUS = 0.5 // u poljima
 const HIT_PENALTY = -75
 const LEVEL_BONUS = 250
 const INTRO_TIME = 1.6 // s
-const HUD_HEIGHT = 84
+const HUD_HEIGHT = 84 // na punoj veličini; manja tabla dobija manji HUD (hudScale)
+const LATE_TURN = 0.3 // skretanje pritisnuto do ovoliko polja posle raskršća važi za to raskršće
 const FONT = '600 13px "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
 const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
 const DANGER = '#ff4d5e'
@@ -237,6 +238,15 @@ export default function AgentChase({ session, product }) {
         e.dx = want.dx
         e.dy = want.dy
         e.prog = 1 - e.prog
+      } else if (
+        (want.dx || want.dy) &&
+        want.dx * e.dx + want.dy * e.dy === 0 &&
+        e.prog < LATE_TURN &&
+        open(e, want)
+      ) {
+        // Igrač je tek prošao raskršće: skreće kao da je taster pritisnut na vreme.
+        e.dx = want.dx
+        e.dy = want.dy
       }
       if (e.dx === 0 && e.dy === 0) return
 
@@ -361,9 +371,12 @@ export default function AgentChase({ session, product }) {
       }
     }
 
+    const hudScale = () => Math.max(0.6, Math.min(1, width / 960, height / 640))
+
     const layout = () => {
-      const cell = Math.floor(Math.min((width - 24) / COLS, (height - HUD_HEIGHT - 12) / ROWS))
-      return { cell, ox: (width - cell * COLS) / 2, oy: HUD_HEIGHT + (height - HUD_HEIGHT - cell * ROWS) / 2 }
+      const hud = HUD_HEIGHT * hudScale()
+      const cell = Math.floor(Math.min((width - 24) / COLS, (height - hud - 12) / ROWS))
+      return { cell, ox: (width - cell * COLS) / 2, oy: hud + (height - hud - cell * ROWS) / 2 }
     }
 
     const drawAgent = (a, cell, ox, oy) => {
@@ -464,30 +477,32 @@ export default function AgentChase({ session, product }) {
         ctx.fillStyle = accent
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.font = `700 48px ${MONO}`
+        ctx.font = `700 ${Math.round(Math.max(28, Math.min(48, cell * 1.3)))}px ${MONO}`
         ctx.fillText(`Level ${level + 1}`, width / 2, height / 2)
       }
 
       // HUD: skor, combo i životi su uvek vidljivi na samom polju.
       const { score, combo: comboNow } = session.getState()
+      const k = hudScale()
+      const pad = 24 * k
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
       ctx.fillStyle = 'rgba(223,225,229,0.9)'
-      ctx.font = `700 44px ${MONO}`
-      ctx.fillText(String(score), 24, 18)
+      ctx.font = `700 ${Math.round(44 * k)}px ${MONO}`
+      ctx.fillText(String(score), pad, 18 * k)
       if (comboNow > 1) {
         ctx.fillStyle = accent
-        ctx.font = FONT
-        ctx.fillText(`Combo x${comboNow}`, 26, 68)
+        ctx.font = k < 1 ? `600 ${Math.round(13 * Math.max(0.85, k))}px ${MONO}` : FONT
+        ctx.fillText(`Combo x${comboNow}`, pad + 2, 68 * k)
       }
       ctx.textAlign = 'right'
-      ctx.font = FONT
+      ctx.font = k < 1 ? `600 ${Math.round(13 * Math.max(0.85, k))}px ${MONO}` : FONT
       ctx.fillStyle = 'rgba(157,160,168,0.9)'
-      ctx.fillText(`Level ${level + 1}`, width - 24, 22)
+      ctx.fillText(`Level ${level + 1}`, width - pad, 22 * k)
       for (let i = 0; i < LIVES; i++) {
         ctx.fillStyle = i < lives ? DANGER : 'rgba(111,115,122,0.35)'
         ctx.beginPath()
-        ctx.arc(width - 32 - i * 24, 56, 8, 0, Math.PI * 2)
+        ctx.arc(width - pad - 8 * k - i * 24 * k, 56 * k, 8 * k, 0, Math.PI * 2)
         ctx.fill()
       }
     }
