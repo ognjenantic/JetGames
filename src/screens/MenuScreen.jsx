@@ -1,4 +1,5 @@
 import { useAppStore } from '../app/store.js'
+import QuickMenu from '../features/dev/QuickMenu.jsx'
 import SlotReel from '../features/slot/SlotReel.jsx'
 import Button from '../ui/Button.jsx'
 
@@ -16,7 +17,8 @@ export default function MenuScreen() {
   const openLeaderboard = useAppStore((s) => s.openLeaderboard)
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-10">
+    <div className="relative flex h-full flex-col items-center justify-center gap-10">
+      {import.meta.env.DEV && <QuickMenu />}
       <div className="h-16">
         {jetbrainsLogo && <img src={jetbrainsLogo} alt="JetBrains" className="h-full" />}
       </div>

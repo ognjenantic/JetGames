@@ -7,6 +7,7 @@ const SOUNDS = {
   countdown: { freq: 440, duration: 0.12, type: 'sine', gain: 0.12 },
   go: { freq: 880, duration: 0.25, type: 'sine', gain: 0.12 },
   score: { freq: 660, duration: 0.08, type: 'triangle', gain: 0.1 },
+  perfect: { freq: 988, duration: 0.12, type: 'triangle', gain: 0.11 },
   miss: { freq: 160, duration: 0.15, type: 'sawtooth', gain: 0.08 },
   win: { freq: 1046, duration: 0.4, type: 'triangle', gain: 0.12 },
 }

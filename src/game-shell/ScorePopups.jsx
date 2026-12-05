@@ -11,7 +11,7 @@ export default function ScorePopups({ session }) {
         <span
           key={popup.id}
           onAnimationEnd={() => dismissPopup(popup.id)}
-          className="animate-float-up font-mono text-xl font-bold text-accent"
+          className={`animate-float-up font-mono text-xl font-bold ${popup.tone === 'danger' ? 'text-danger' : 'text-accent'}`}
         >
           {popup.text}
         </span>

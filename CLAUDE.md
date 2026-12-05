@@ -26,6 +26,7 @@ src/
   games/<igra>/index.jsx    jedna igra po folderu
   game-shell/               zajedničko za sve igre: sesija, tajmer, skor, oznake, odbrojavanje
   features/slot/            SlotReel + pickProduct (isti IDE ne može dva puta zaredom)
+  features/dev/             QuickMenu: brzo pokretanje igre, samo u dev modu
   features/leaderboard/     store (localStorage) + selektori
   screens/                  po jedan ekran za svako stanje toka
   ui/                       Button, Panel, Kbd, ProductLogo, ProductTheme
@@ -37,14 +38,15 @@ src/
 Default export foldera igre je komponenta `Game({ session, product })`.
 
 - `session` je vanilla zustand store iz `game-shell/createGameSession.js`. Čita se sa `useStore(session, selector)` ili `session.getState()` unutar petlje.
-- Igra javlja samo događaje: `addScore(points, label)`, `setCombo(n)`, `popup(text)`, `end(reason, summary)`. Razlozi: `'timeout' | 'completed' | 'failed'`.
+- Igra javlja samo događaje: `addScore(points, label)`, `setCombo(n)`, `popup(text, tone)` (`tone`: `'accent'` ili `'danger'`; negativan `addScore` je automatski `'danger'`), `setSummary(summary)`, `end(reason, summary)`. Razlozi: `'timeout' | 'completed' | 'failed'`.
+- `setSummary` igra zove usput, jer partiju na `timeout` završava `tick`, a ne igra; `end` bez summary-ja šalje poslednji postavljeni.
 - Igra ne crta tajmer, skor ni iskakuće oznake; to radi `GameShell`. Glavni sat (`tick`) takođe pokreće `GameShell`.
 - Igra sme da radi samo dok je `status === 'running'` (pre toga traje odbrojavanje 3-2-1).
 - `summary` su podaci specifični za igru koje prikazuje ekran sa rezultatom (npr. spisak pogođenih prečica).
 
 ### Tema
 
-- Neutralne boje su tokeni u `@theme`: `ink` (pozadina), `panel`, `raised`, `line`, `fg`, `fg-muted`, `fg-unused`. Pozadina se zove `ink`, a ne `base`, jer bi se `text-base` sudario sa Tailwind klasom za veličinu fonta.
+- Neutralne boje su tokeni u `@theme`: `ink` (pozadina), `panel`, `raised`, `line`, `fg`, `fg-muted`, `fg-unused`, `danger` (greške). Pozadina se zove `ink`, a ne `base`, jer bi se `text-base` sudario sa Tailwind klasom za veličinu fonta.
 - Akcenat proizvoda postavlja `ProductTheme` preko CSS promenljivih. Koristiti `bg-accent`, `text-accent`, `border-accent`, `bg-accent-gradient`, `glow-accent`; nikad hex kodove proizvoda direktno u komponentama.
 - Fontovi: `font-sans` (JetBrains Sans) za naslove i UI, `font-mono` (JetBrains Mono) za kod, prečice, skor i tajmer.
 - Easing: `ease-out-soft` i `ease-overshoot`. Bez belih ekrana.
@@ -66,11 +68,13 @@ Urađeno:
 - Zajednički okvir igre: sesija, tajmer bar, skor, combo, iskakuće oznake, odbrojavanje.
 - Leaderboard store sa selektorima (top 10 po igri, ukupno, lični rekord, plasman).
 - Tema, osnovne UI komponente, zvučni modul.
-- `SlotReel`: animirani bubanj (anticipacija, zalet, kočenje sa near-miss, bounce, motion blur, klik po ikoni, glow pobednika). Ishod se bira unapred, `onResult` se zove posle kratkog prikaza pobednika. Space/SPIN su blokirani dok se vrti; poštuje `prefers-reduced-motion`.
+- `SlotReel`: animirani bubanj (polako se vrti u mestu dok se čeka SPIN, pa trenutni zalet i dugo kočenje sa near-miss, nasumičan bounce (prebačaj ili podbačaj), motion blur, klik po ikoni, glow pobednika). Ishod se bira unapred, `onResult` se zove posle kratkog prikaza pobednika. Space/SPIN su blokirani dok se vrti; poštuje `prefers-reduced-motion`.
+- Quick play meni levo od bubnja (samo `npm run dev`): klik na proizvod odmah pokreće njegovu igru, bez bubnja i bannera.
+- Shortcut Hero (CLion): prečice padaju odozgo kroz jednu centriranu kolonu ka liniji pogotka pri dnu (88% visine); brzina kreće sporo (~5 s od vrha do linije) i postepeno raste do ~2.4 s; pločica je samo ikonice tastera i naziv akcije, bez okvira. Ocene Perfect/Great/Good po vremenu (prozori u sekundama, ne pikselima), combo množilac do x3, kazna za pogrešnu prečicu, dvostruki Shift za Search Everywhere. Promašaj i greška su crveni (`danger`). Keymap macOS/Windows se bira prekidačem u statusnoj traci (podrazumevano po platformi, pamti se u localStorage); prečice koje browser ne pušta su izbačene (`shortcuts.js`). Logika je u `engine.js`, bez React-a. Summary: `perfect`, `great`, `good`, `missed`, `early`, `wrong`, `hits`, `maxCombo`, `accuracy`, `learned` (akcija, tasteri, broj pogodaka).
 
 Placeholderi (rade, ali nisu prava implementacija):
-- Svih pet igara: `GamePlaceholder` sa dugmadima „+100“ i „Završi“.
-- `BannerScreen`, `ResultsScreen`, `LeaderboardScreen`: osnovni raspored, bez završnog dizajna. Nedostaju unos nadimka, slanje rezultata, lični rekord, plasman, animacija novog rekorda i tabovi po igrama.
+- Preostale četiri igre: `GamePlaceholder` sa dugmadima „+100“ i „Završi“.
+- `BannerScreen`, `ResultsScreen`, `LeaderboardScreen`: osnovni raspored, bez završnog dizajna. Nedostaju unos nadimka, slanje rezultata, prikaz `result.summary` (npr. naučene prečice iz Shortcut Hero-a), lični rekord, plasman, animacija novog rekorda i tabovi po igrama.
 
 Čeka se od korisnika:
 - Logotipi u `src/assets/logos/`: `clion.svg`, `pycharm.svg`, `intellij-idea.svg`, `webstorm.svg`, `air.svg`.

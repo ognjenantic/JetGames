@@ -24,6 +24,8 @@ export const useAppStore = create((set) => ({
 
   selectProduct: (productId) => set({ productId, screen: SCREEN.BANNER }),
   startGame: () => set({ screen: SCREEN.GAME, result: null }),
+  /** Samo za testiranje (QuickMenu): preskače bubanj i banner. */
+  playProduct: (productId) => set({ productId, screen: SCREEN.GAME, result: null }),
   finishGame: (result) => set({ result, screen: SCREEN.RESULTS }),
   goToMenu: () => set({ screen: SCREEN.MENU }),
   openLeaderboard: () => set({ screen: SCREEN.LEADERBOARD }),

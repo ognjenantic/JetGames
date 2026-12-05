@@ -20,6 +20,7 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
     score: 0,
     combo: 0,
     popups: [],
+    summary: null,
 
     start: () => {
       if (get().status === 'countdown') set({ status: 'running' })
@@ -34,27 +35,34 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
       if (timeLeft === 0) get().end('timeout')
     },
 
-    /** points može biti negativan; label je tekst oznake, npr. "+100" ili "Perfect". */
+    /** points može biti negativan (oznaka je tada crvena); label je tekst oznake, npr. "+100". */
     addScore: (points, label) => {
       if (get().status !== 'running') return
       set((state) => ({ score: Math.max(0, state.score + points) }))
-      if (label) get().popup(label)
+      if (label) get().popup(label, points < 0 ? 'danger' : 'accent')
     },
 
     setCombo: (combo) => set({ combo }),
 
-    popup: (text) =>
-      set((state) => ({ popups: [...state.popups, { id: nextPopupId++, text }] })),
+    /** tone: 'accent' (boja proizvoda) ili 'danger' (crveno, za promašaje i greške). */
+    popup: (text, tone = 'accent') =>
+      set((state) => ({ popups: [...state.popups, { id: nextPopupId++, text, tone }] })),
 
     dismissPopup: (id) =>
       set((state) => ({ popups: state.popups.filter((popup) => popup.id !== id) })),
+
+    /**
+     * Igra usput ažurira svoj summary, da bi stigao do ekrana sa rezultatom i kada
+     * partiju završi tajmer (end('timeout') zove tick, a ne igra).
+     */
+    setSummary: (summary) => set({ summary }),
 
     /** summary: podaci specifični za igru, za ekran sa rezultatom (npr. pogođene prečice). */
     end: (reason, summary = null) => {
       const state = get()
       if (state.status === 'ended') return
       set({ status: 'ended' })
-      onEnd?.({ score: get().score, reason, timeLeft: state.timeLeft, summary })
+      onEnd?.({ score: get().score, reason, timeLeft: state.timeLeft, summary: summary ?? state.summary })
     },
   }))
 }
