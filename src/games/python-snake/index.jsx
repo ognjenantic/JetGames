@@ -1,5 +1,194 @@
-import GamePlaceholder from '../GamePlaceholder.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { sfx } from '../../audio/sfx.js'
+import { CONFLICT_PENALTY, createEngine } from './engine.js'
+import { createRenderer, readTheme } from './render.js'
 
+const KEY_DIRS = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+}
+const DEATH_DELAY = 900 // ms: igrač vidi sudar pre ekrana sa rezultatom
+const DEATH_TEXT = { wall: 'Udario si u zid', tail: 'Ugrizao si svoj rep' }
+
+/*
+ * Python Snake (PyCharm): zmija u bojama Python-a jede pakete i puni
+ * requirements.txt. Konflikt verzija skraćuje zmiju i oduzima poene,
+ * a zid ili sopstveni rep završavaju partiju.
+ */
 export default function PythonSnake({ session }) {
-  return <GamePlaceholder session={session} title="Python Snake" />
+  const boxRef = useRef(null)
+  const canvasRef = useRef(null)
+  const [requirements, setRequirements] = useState([]) // [{ name, version, count, at }]
+  const [log, setLog] = useState(null) // poslednja pip poruka u statusnoj traci
+  const [stats, setStats] = useState({ length: 4, conflicts: 0 })
+
+  useEffect(() => {
+    const engine = createEngine()
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current), { reducedMotion })
+    let frame
+    let last = performance.now()
+    let deathTimer
+    let logId = 0
+
+    const running = () => session.getState().status === 'running'
+
+    const observer = new ResizeObserver(([entry]) => {
+      renderer.resize(entry.contentRect.width, entry.contentRect.height)
+    })
+    observer.observe(boxRef.current)
+
+    function apply(events) {
+      if (events.length === 0) return
+      const { addScore, setCombo, popup, setSummary } = session.getState()
+      for (const event of events) {
+        if (event.type === 'eat') {
+          const { pkg } = event.item
+          addScore(event.points, `+${event.points} ${pkg.id}`)
+          setCombo(event.combo)
+          sfx.play(event.combo > 0 && event.combo % 5 === 0 ? 'perfect' : 'score')
+          renderer.burst(event.item, pkg.color)
+          const at = logId++
+          setLog({ id: at, ok: true, text: `pip install ${pkg.id}==${pkg.version}` })
+          setRequirements((list) => {
+            const found = list.find((entry) => entry.name === pkg.id)
+            if (found) {
+              return list.map((entry) =>
+                entry === found ? { ...entry, count: entry.count + 1, at } : entry,
+              )
+            }
+            return [...list, { name: pkg.id, version: pkg.version, count: 1, at }]
+          })
+        } else if (event.type === 'conflict') {
+          const { pkg } = event.item
+          addScore(-CONFLICT_PENALTY, `Konflikt −${CONFLICT_PENALTY}`)
+          setCombo(0)
+          sfx.play('miss')
+          renderer.burst(event.item, null, 10)
+          renderer.shake(10)
+          setLog({
+            id: logId++,
+            ok: false,
+            text: `ResolutionImpossible: ${pkg.id}${pkg.conflict} ≠ ${pkg.id}==${pkg.version}`,
+          })
+        } else if (event.type === 'die') {
+          setCombo(0)
+          sfx.play('miss')
+          renderer.shake(16)
+          popup(DEATH_TEXT[event.cause], 'danger')
+          setLog({ id: logId++, ok: false, text: `Traceback: ${DEATH_TEXT[event.cause]}` })
+          deathTimer = setTimeout(() => session.getState().end('failed', engine.summary()), DEATH_DELAY)
+        }
+      }
+      const summary = engine.summary()
+      setSummary(summary)
+      setStats({ length: summary.length, conflicts: summary.conflicts })
+    }
+
+    function onKeyDown(event) {
+      const dir = KEY_DIRS[event.code]
+      if (!dir) return
+      event.preventDefault() // strelice ne smeju da skroluju stranicu
+      if (running()) engine.turn(dir)
+    }
+
+    const loop = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.1)
+      last = now
+      if (running()) apply(engine.update(dt))
+      if (session.getState().status !== 'ended') renderer.draw(engine.view(), dt)
+      frame = requestAnimationFrame(loop)
+    }
+
+    frame = requestAnimationFrame(loop)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(deathTimer)
+      observer.disconnect()
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [session])
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex min-h-0 flex-1">
+        <div ref={boxRef} className="relative min-w-0 flex-1 overflow-hidden">
+          <canvas ref={canvasRef} className="absolute inset-0" />
+        </div>
+        <Requirements entries={requirements} />
+      </div>
+      <StatusBar log={log} stats={stats} />
+    </div>
+  )
+}
+
+/** Desni panel: requirements.txt koji se puni pojedenim paketima. */
+function Requirements({ entries }) {
+  return (
+    <aside className="flex w-64 shrink-0 flex-col border-l border-line bg-ink/40">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-4 font-mono text-xs">
+        <span className="grid h-4 w-4 place-items-center rounded-sm bg-raised text-[9px] text-fg-muted">
+          txt
+        </span>
+        <span className="text-fg">requirements.txt</span>
+      </div>
+      <ol className="min-h-0 flex-1 overflow-hidden py-2 font-mono text-[13px] leading-6">
+        {entries.length === 0 && (
+          <li className="flex px-3 text-fg-unused">
+            <LineNumber n={1} />
+            <span># pojedi prvi paket…</span>
+          </li>
+        )}
+        {entries.map((entry, index) => (
+          <li key={entry.name} className="flex px-3">
+            <LineNumber n={index + 1} />
+            <span key={entry.at} className="min-w-0 animate-pop-in truncate">
+              <span className="text-fg">{entry.name}</span>
+              <span className="text-fg-muted">==</span>
+              <span className="text-accent">{entry.version}</span>
+              {entry.count > 1 && <span className="text-fg-unused">{`  # x${entry.count}`}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </aside>
+  )
+}
+
+function LineNumber({ n }) {
+  return <span className="w-7 shrink-0 pr-3 text-right text-fg-unused select-none">{n}</span>
+}
+
+function StatusBar({ log, stats }) {
+  return (
+    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+      <span className="flex min-w-0 items-center gap-2">
+        {log ? (
+          <span key={log.id} className="flex min-w-0 animate-pop-in items-center gap-2">
+            <span className={log.ok ? 'text-accent' : 'text-danger'}>{log.ok ? '✓' : '✗'}</span>
+            <span className={`truncate ${log.ok ? 'text-fg' : 'text-danger'}`}>
+              {log.ok && <span className="text-fg-unused">$ </span>}
+              {log.text}
+            </span>
+          </span>
+        ) : (
+          <span className="text-fg-unused">PyCharm · Python Snake</span>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-4">
+        {stats.conflicts > 0 && <span className="text-danger">⚠ {stats.conflicts}</span>}
+        <span>
+          len(snake) = <span className="text-fg">{stats.length}</span>
+        </span>
+        <span className="rounded-md border border-line px-2 py-0.5">Python 3.13 (.venv)</span>
+      </span>
+    </div>
+  )
 }

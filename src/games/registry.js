@@ -32,8 +32,11 @@ export const GAMES = {
   'python-snake': {
     id: 'python-snake',
     title: 'Python Snake',
-    rules: 'Jedi pakete, ali pazi na konflikte verzija. Ne udaraj u zid ni u svoj rep.',
-    controls: [{ keys: ['←', '↑', '↓', '→'], label: 'Kretanje zmije' }],
+    rules: 'Jedi pakete i puni requirements.txt, ali izbegavaj crvene konflikte verzija. Ne udaraj u zid ni u svoj rep.',
+    controls: [
+      { keys: ['←', '↑', '↓', '→'], label: 'Kretanje zmije' },
+      { keys: ['W', 'A', 'S', 'D'], label: 'Ili WASD' },
+    ],
     Component: lazy(() => import('./python-snake/index.jsx')),
   },
   'web-stack-memory': {
