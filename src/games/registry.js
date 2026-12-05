@@ -42,7 +42,7 @@ export const GAMES = {
   'web-stack-memory': {
     id: 'web-stack-memory',
     title: 'Web Stack Memory',
-    rules: 'Otvaraj po dve kartice i pronađi parove web tehnologija.',
+    rules: 'Spoji svaku web tehnologiju sa isečkom koda iz njenog fajla. Na početku runde kartice se kratko otvore, zapamti ih.',
     controls: [
       { keys: ['Klik'], label: 'Otvori karticu' },
       { keys: ['Alt', 'F7'], label: 'Find Usages' },

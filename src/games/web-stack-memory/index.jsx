@@ -1,5 +1,323 @@
-import GamePlaceholder from '../GamePlaceholder.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { sfx } from '../../audio/sfx.js'
+import { createEngine, peekDuration } from './engine.js'
+import { SYNTAX } from './stack.js'
 
-export default function WebStackMemory({ session }) {
-  return <GamePlaceholder session={session} title="Web Stack Memory" />
+const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')
+const FIND_USAGES_KEYS = IS_MAC ? ['⌥', 'F7'] : ['Alt', 'F7']
+const WRONG_VISIBLE = 800 // ms koliko pogrešan par ostaje otvoren
+const HINT_VISIBLE = 1600 // ms koliko traje isticanje posle Find Usages
+const NEXT_ROUND_DELAY = 750
+const PEEK_DELAY = 350 // ms između nove table i "indeksiranja", da se vidi okretanje
+
+/*
+ * Web Stack Memory (WebStorm): memorija sa parovima tehnologija i koda.
+ * Par je kartica tehnologije (React) i kartica sa isečkom iz njenog fajla
+ * (App.jsx: useState). Na početku runde kartice se kratko otvore
+ * ("Indexing…"), a Alt+F7 (Find Usages) ističe par otvorene kartice.
+ */
+export default function WebStackMemory({ session, product }) {
+  const [engine] = useState(createEngine)
+  const [view, setView] = useState(() => engine.snapshot())
+  const [last, setLast] = useState(null) // poslednji pronađeni par, za statusnu traku
+  const controlsRef = useRef(null)
+
+  useEffect(() => {
+    const timers = new Set()
+    let lastId = 0
+    const later = (fn, ms) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer)
+        fn()
+      }, ms)
+      timers.add(timer)
+    }
+    const running = () => session.getState().status === 'running'
+    const render = () => setView(engine.snapshot())
+
+    function peek() {
+      engine.startPeek()
+      render()
+      later(() => {
+        engine.endPeek()
+        render()
+      }, peekDuration(engine.snapshot().pairsTotal))
+    }
+
+    function startRound() {
+      engine.newRound()
+      render()
+      later(peek, PEEK_DELAY)
+    }
+
+    function click(id) {
+      if (!running()) return
+      const events = engine.click(id)
+      if (events.length === 0) return
+      const { addScore, setCombo, setSummary } = session.getState()
+      for (const event of events) {
+        if (event.type === 'open') {
+          sfx.play('tick')
+        } else if (event.type === 'match') {
+          const label = event.assisted ? `+${event.points} ${event.tech.name} (Find Usages)` : `+${event.points} ${event.tech.name}`
+          addScore(event.points, label)
+          setCombo(event.combo)
+          sfx.play(event.combo % 3 === 0 ? 'perfect' : 'score')
+          setLast({ id: lastId++, ok: true, tech: event.tech })
+        } else if (event.type === 'mismatch') {
+          setCombo(0)
+          sfx.play('miss')
+          const [a, b] = event.cards
+          setLast({ id: lastId++, ok: false, text: `${label(a)} ≠ ${label(b)}` })
+          later(() => {
+            engine.closeWrong()
+            render()
+          }, WRONG_VISIBLE)
+        } else if (event.type === 'cleared') {
+          addScore(event.bonus, `Runda ${event.round} +${event.bonus}`)
+          sfx.play('win')
+          later(() => {
+            if (running()) startRound()
+          }, NEXT_ROUND_DELAY)
+        }
+      }
+      setSummary(engine.summary())
+      render()
+    }
+
+    function findUsages() {
+      if (!running()) return
+      const result = engine.findUsages()
+      const { popup, setSummary } = session.getState()
+      if (result.type === 'no-charges') popup('Find Usages je potrošen', 'danger')
+      else if (result.type === 'need-open') popup('Prvo otvori jednu karticu', 'danger')
+      else {
+        sfx.play('perfect')
+        setSummary(engine.summary())
+        later(() => {
+          engine.clearHint()
+          render()
+        }, HINT_VISIBLE)
+      }
+      render()
+    }
+
+    function onKeyDown(event) {
+      if (event.code !== 'F7') return
+      event.preventDefault()
+      if (event.altKey && !event.repeat) findUsages()
+    }
+
+    controlsRef.current = { click, findUsages }
+
+    // Prva tabla postoji od početka (zatvorena tokom odbrojavanja); indeksiranje kreće sa igrom.
+    const unsubscribe = session.subscribe((state, previous) => {
+      if (state.status === 'running' && previous.status !== 'running') later(peek, PEEK_DELAY)
+    })
+    if (running() && engine.snapshot().phase === 'idle') later(peek, PEEK_DELAY)
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      unsubscribe()
+      for (const timer of timers) clearTimeout(timer)
+      controlsRef.current = null
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [engine, session])
+
+  const rows = Math.ceil(view.cards.length / view.cols)
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 p-6">
+        <div
+          key={view.round}
+          className="mx-auto grid h-full max-w-6xl animate-pop-in gap-3"
+          style={{
+            gridTemplateColumns: `repeat(${view.cols}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          }}
+        >
+          {view.cards.map((card) => (
+            <Card
+              key={card.id}
+              card={card}
+              product={product}
+              peek={view.phase === 'peek'}
+              hinted={view.hint === card.id}
+              disabled={view.phase !== 'play' && view.phase !== 'wrong'}
+              onClick={() => controlsRef.current?.click(card.id)}
+            />
+          ))}
+        </div>
+      </div>
+      <StatusBar view={view} last={last} onFindUsages={() => controlsRef.current?.findUsages()} />
+    </div>
+  )
+}
+
+const label = (card) => (card.kind === 'tech' ? card.tech.name : card.tech.file)
+
+const FACE_TONE = {
+  hidden: 'border-line',
+  open: 'border-fg-muted',
+  matched: 'border-accent glow-accent',
+  wrong: 'border-danger',
+}
+
+function Card({ card, product, peek, hinted, disabled, onClick }) {
+  const faceUp = peek || card.state !== 'hidden'
+  const clickable = !disabled && card.state === 'hidden'
+
+  return (
+    <button
+      type="button"
+      // Bez fokusa: klik ne sme da ostavi fokus koji bi Space/Enter ponovo "kliknuo".
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      disabled={!clickable}
+      aria-label={faceUp ? label(card) : 'Zatvorena kartica'}
+      className={`group relative min-h-0 perspective-distant ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
+    >
+      <div
+        className={`relative h-full w-full transition-transform duration-500 ease-out-soft transform-3d ${faceUp ? 'rotate-y-180' : ''}`}
+      >
+        <CardBack product={product} hinted={hinted} clickable={clickable} />
+        <div
+          className={`absolute inset-0 overflow-hidden rounded-xl border bg-panel backface-hidden rotate-y-180 ${peek && card.state === 'hidden' ? 'border-line' : FACE_TONE[card.state]} ${card.state === 'matched' ? 'opacity-60 transition-opacity delay-500 duration-500' : ''}`}
+        >
+          <div key={card.state} className={card.state === 'wrong' ? 'h-full animate-shake' : 'h-full'}>
+            {card.kind === 'tech' ? <TechFace tech={card.tech} /> : <CodeFace tech={card.tech} />}
+          </div>
+          {card.state === 'matched' && (
+            <span className="absolute top-2 right-2 grid h-5 w-5 animate-pop-in place-items-center rounded-full bg-accent text-[11px] font-bold text-ink">
+              ✓
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function CardBack({ product, hinted, clickable }) {
+  return (
+    <div
+      className={`absolute inset-0 grid place-items-center rounded-xl border bg-raised backface-hidden transition duration-200 ease-out-soft ${hinted ? 'animate-pulse border-accent glow-accent' : 'border-line'} ${clickable ? 'group-hover:-translate-y-0.5 group-hover:border-accent/60' : ''}`}
+    >
+      <span className="pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(circle_at_center,var(--color-line)_1px,transparent_1px)] bg-size-[14px_14px] opacity-40" />
+      {product?.logo ? (
+        <img src={product.logo} alt="" className="relative h-10 w-10 opacity-40 transition-opacity duration-200 group-hover:opacity-80" />
+      ) : (
+        <span className="relative font-mono text-lg font-bold text-fg-unused">{product?.short ?? 'WS'}</span>
+      )}
+      {hinted && (
+        <span className="absolute bottom-2 font-mono text-[11px] text-accent">usage found</span>
+      )}
+    </div>
+  )
+}
+
+function TechIcon({ tech, size = 'h-12 w-12 text-base' }) {
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-xl font-mono font-bold ${size}`}
+      style={{ background: tech.color, color: tech.ink }}
+    >
+      {tech.abbr}
+    </span>
+  )
+}
+
+function TechFace({ tech }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2.5 p-3 text-center">
+      <TechIcon tech={tech} />
+      <span className="text-base leading-tight font-semibold">{tech.name}</span>
+      <span className="font-mono text-[11px] text-fg-muted">{tech.category}</span>
+    </div>
+  )
+}
+
+/** Kartica sa kodom: tab sa imenom fajla i obojen isečak, kao u editoru. */
+function CodeFace({ tech }) {
+  return (
+    <div className="flex h-full flex-col bg-ink/60 text-left">
+      <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-line px-2.5 font-mono text-[11px] text-fg-muted">
+        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: tech.color }} />
+        <span className="truncate">{tech.file}</span>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center p-3">
+        <code className="font-mono text-[13px] leading-[1.6] break-words whitespace-pre-wrap">
+          {tech.tokens.map((token, index) => (
+            <span key={index} style={{ color: SYNTAX[token.kind] }}>
+              {token.text}
+            </span>
+          ))}
+        </code>
+      </div>
+    </div>
+  )
+}
+
+function StatusBar({ view, last, onFindUsages }) {
+  return (
+    <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-t border-line px-5 font-mono text-xs text-fg-muted">
+      <span className="flex min-w-0 items-center gap-2">
+        {view.phase === 'peek' ? (
+          <span className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+            <span className="text-fg">Indexing…</span>
+            <span className="text-fg-unused">zapamti parove</span>
+          </span>
+        ) : last ? (
+          <span key={last.id} className="flex min-w-0 animate-pop-in items-center gap-2">
+            {last.ok ? (
+              <>
+                <span className="text-accent">✓</span>
+                <TechIcon tech={last.tech} size="h-4 w-4 rounded text-[8px]" />
+                <span className="text-fg">{last.tech.name}</span>
+                <span className="text-fg-unused">↔</span>
+                <span className="truncate text-fg">{last.tech.file}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-danger">✗</span>
+                <span className="truncate text-danger">{last.text}</span>
+              </>
+            )}
+          </span>
+        ) : (
+          <span className="text-fg-unused">WebStorm · Web Stack Memory</span>
+        )}
+      </span>
+
+      <span className="flex shrink-0 items-center gap-4">
+        <span>
+          Runda <span className="text-fg">{view.round}</span>
+        </span>
+        <span>
+          parovi <span className="text-fg">{view.pairsTotal - view.pairsLeft}</span>/{view.pairsTotal}
+        </span>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onFindUsages}
+          disabled={view.charges === 0}
+          className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1 transition-colors duration-150 enabled:hover:border-accent/60 enabled:hover:text-fg disabled:opacity-40"
+        >
+          Find Usages
+          <span className="text-accent">{FIND_USAGES_KEYS.join(IS_MAC ? '' : '+')}</span>
+          <span className="flex gap-0.5">
+            {Array.from({ length: 3 }, (_, index) => (
+              <span
+                key={index}
+                className={`h-1.5 w-1.5 rounded-full ${index < view.charges ? 'bg-accent' : 'bg-line'}`}
+              />
+            ))}
+          </span>
+        </button>
+      </span>
+    </div>
+  )
 }
