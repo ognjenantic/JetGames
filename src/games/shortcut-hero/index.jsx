@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { WRONG_PENALTY, createEngine } from './engine.js'
+import { COMBO_STEP, WRONG_PENALTY, comboMultiplier, createEngine } from './engine.js'
 import {
   DEFAULT_KEYMAP,
   DOUBLE_SHIFT,
@@ -11,6 +11,9 @@ import {
 } from './keys.js'
 import { createRenderer, readTheme } from './render.js'
 import { SHORTCUTS } from './shortcuts.js'
+
+const STREAK_MILESTONE = 25 // svakih 25 pogodaka zaredom ide velika najava
+const BROKEN_STREAK = 10 // od ovoliko se prekinut niz posebno javlja
 
 const DOUBLE_SHIFT_GAP = 400 // ms između dva Shift-a
 const PRESSED_VISIBLE = 900 // ms koliko se prikazuje poslednji pritisak
@@ -69,29 +72,48 @@ export default function ShortcutHero({ session, product }) {
     })
     observer.observe(boxRef.current)
 
+    // Poeni iskaču iznad linije pogotka (76% visine staze), kao u ritam igrama.
+    const laneAt = () => {
+      const rect = boxRef.current.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.56 }
+    }
+
     function apply(events) {
       if (events.length === 0) return
-      const { addScore, setCombo, popup, setSummary } = session.getState()
+      const { addScore, setCombo, popup, announce, setSummary } = session.getState()
       for (const event of events) {
         if (event.type === 'hit') {
-          addScore(event.points, `${event.grade.label} +${event.points}`)
-          setCombo(event.combo)
-          sfx.play(event.grade.id === 'perfect' ? 'perfect' : 'score')
+          const { combo } = event
+          const applied = comboMultiplier(combo - 1) // množilac kojim je pogodak bodovan
+          const multiplier = comboMultiplier(combo)
+          // Ocenu (PERFECT/GREAT/GOOD) crta staza; ovde iskaču poeni u stilu te ocene.
+          addScore(event.points, `+${event.points}`, {
+            at: laneAt(),
+            variant: `grade-${event.grade.id}`,
+            sub: applied > 1 ? `x${applied}` : null,
+          })
+          setCombo(combo, { multiplier, progress: multiplier >= 3 ? 1 : (combo % COMBO_STEP) / COMBO_STEP })
+          // Streak: okrugli nizovi su velika najava, a novi množilac manja.
+          if (combo % STREAK_MILESTONE === 0) announce(`${combo} zaredom`, `Note streak · x${multiplier}`)
+          else if (multiplier > applied) announce(`x${multiplier}`, 'Multiplikator')
+          // Ocena bira zvuk, a niz ga penje po lestvici trake koja svira.
+          sfx.play(event.grade.id, { step: combo })
           renderer.hit(event.grade.id)
           setAssist({ id: event.tile.id, action: event.tile.shortcut.action, keys: event.tile.shortcut.keys })
         } else if (event.type === 'early') {
           sfx.play('tick')
           renderer.early()
         } else {
-          setCombo(0)
-          sfx.play('miss')
+          const lost = session.getState().combo
+          setCombo(0, { multiplier: 1, progress: 0 })
+          sfx.play(event.type === 'wrong' ? 'error' : 'miss')
           if (event.type === 'wrong') {
-            addScore(-WRONG_PENALTY, `Pogrešna prečica −${WRONG_PENALTY}`)
+            addScore(-WRONG_PENALTY, `Pogrešna prečica −${WRONG_PENALTY}`, { at: laneAt() })
             renderer.fail()
           } else {
-            popup('Promašaj', 'danger')
             renderer.fail('MISS')
           }
+          if (lost >= BROKEN_STREAK) popup(`Streak ${lost} prekinut`, 'danger', { variant: 'grade-good' })
         }
       }
       setSummary(engine.summary())
@@ -211,7 +233,10 @@ function KeymapSwitch({ value, onChange }) {
           type="button"
           // Bez fokusa: Space/Enter za vreme igre ne smeju da prebace keymap.
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onChange(id)}
+          onClick={() => {
+            if (value !== id) sfx.play('tab')
+            onChange(id)
+          }}
           className={`rounded-md px-2.5 py-1 transition-colors duration-150 ${value === id ? 'bg-raised text-fg' : 'text-fg-muted hover:text-fg'}`}
         >
           {keymap.name}

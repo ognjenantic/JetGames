@@ -13,6 +13,13 @@ import { lazy } from 'react'
  * - Igra NE crta tajmer, skor ni iskakuće oznake, to radi <GameShell>.
  * - Igra sme da radi samo dok je status === 'running'.
  * - `controls` su nizovi tastera za ikonice na banneru.
+ * - `scoring` je profil skora koji crta <GameShell>: natpis combo-a (`comboLabel`),
+ *   broj koraka do sledećeg množioca (`steps`, tačkice; više od 10 = traka),
+ *   format skora (`format`: 'plain' ili 'padded' na 6 cifara) i stil oznaka (`popup`).
+ *   Igra javlja metar kroz setCombo(combo, { multiplier, progress, timer }),
+ *   mesto oznake kroz addScore(points, label, { at }) i najave kroz announce().
+ * - `Summary({ summary })` je prikaz rezultata igre na ekranu sa rezultatom
+ *   (statistika + „Šta si naučio“); summary može biti null ako partija nije imala događaja.
  */
 export const GAMES = {
   'shortcut-hero': {
@@ -21,7 +28,9 @@ export const GAMES = {
     rules:
       'Pritisni tačnu prečicu kada taster stigne do svetleće linije (tada zasvetli zeleno). Malo ranije se prašta, a pogrešna prečica prekida combo.',
     controls: [{ keys: ['Ctrl', 'Alt', 'Shift', '…'], label: 'Prečice sa tastera na stazi' }],
+    scoring: { comboLabel: 'Streak', steps: 8, popup: 'grade-great' },
     Component: lazy(() => import('./shortcut-hero/index.jsx')),
+    Summary: lazy(() => import('./shortcut-hero/Summary.jsx')),
   },
   'garbage-collector': {
     id: 'garbage-collector',
@@ -32,7 +41,9 @@ export const GAMES = {
       { keys: ['←', '→'], label: 'Pomeranje kolektora' },
       { keys: ['Space'], label: 'Pucanje (drži za rafal)' },
     ],
+    scoring: { comboLabel: 'Chain', steps: 5, format: 'padded', scoreLabel: 'Score<1>', popup: 'pixel' },
     Component: lazy(() => import('./garbage-collector/index.jsx')),
+    Summary: lazy(() => import('./garbage-collector/Summary.jsx')),
   },
   'python-snake': {
     id: 'python-snake',
@@ -42,7 +53,9 @@ export const GAMES = {
       { keys: ['←', '↑', '↓', '→'], label: 'Kretanje zmije' },
       { keys: ['W', 'A', 'S', 'D'], label: 'Ili WASD' },
     ],
+    scoring: { comboLabel: 'pip install', steps: 5, popup: 'pkg' },
     Component: lazy(() => import('./python-snake/index.jsx')),
+    Summary: lazy(() => import('./python-snake/Summary.jsx')),
   },
   'web-stack-memory': {
     id: 'web-stack-memory',
@@ -52,14 +65,18 @@ export const GAMES = {
       { keys: ['Klik'], label: 'Otvori karticu' },
       { keys: ['Alt', 'F7'], label: 'Find Usages' },
     ],
+    scoring: { comboLabel: 'Parovi', steps: 3, popup: 'card' },
     Component: lazy(() => import('./web-stack-memory/index.jsx')),
+    Summary: lazy(() => import('./web-stack-memory/Summary.jsx')),
   },
   'agent-chase': {
     id: 'agent-chase',
     title: 'Agent Chase',
-    rules: 'Skupi sve zadatke u lavirintu i ne daj agentima da te uhvate.',
+    rules: 'Skupi sve zadatke u lavirintu i ne daj agentima da te uhvate. Veliki token u uglu je 429 Rate limit: agenti nekoliko sekundi beže i tada ih ti možeš uhvatiti.',
     controls: [{ keys: ['←', '↑', '↓', '→'], label: 'Kretanje kursora' }],
+    scoring: { comboLabel: 'Chain', popup: 'chain' },
     Component: lazy(() => import('./agent-chase/index.jsx')),
+    Summary: lazy(() => import('./agent-chase/Summary.jsx')),
   },
   'query-racer': {
     id: 'query-racer',
@@ -70,7 +87,9 @@ export const GAMES = {
       { keys: ['Enter'], label: 'Novi red' },
       { keys: ['Ctrl', 'Enter'], label: 'Izvrši upit (⌘+Enter na macOS-u)' },
     ],
+    scoring: { comboLabel: 'Flow', steps: 40, popup: 'terminal' },
     Component: lazy(() => import('./query-racer/index.jsx')),
+    Summary: lazy(() => import('./query-racer/Summary.jsx')),
   },
 }
 

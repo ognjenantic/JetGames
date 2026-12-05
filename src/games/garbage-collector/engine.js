@@ -8,7 +8,24 @@ import { spriteCols, spriteRows } from './sprites.js'
  * update() vraća niz događaja, a komponenta ih pretvara u skor, zvuk i efekte.
  *
  * Događaji: shoot, kill, damage, catch, erode, miss, ufo-spawn, ufo,
- *           hit, die { cause: 'oom' | 'lives' }, wave, wave-start, march
+ *           hit, die { cause: 'oom' | 'lives' }, wave, wave-start, march,
+ *           drop, power { kind }, power-end, shield-break, fullgc, event { id }, crash
+ *
+ * Power-upi (kapsule ispadaju iz uništenih objekata, kupe se brodom):
+ *   rapid   Parallel GC     dupli brzi hitac
+ *   spread  G1 Regions      lepeza od tri hica
+ *   pierce  ZGC             hici prolaze kroz objekte i bunkere
+ *   freeze  Stop-the-World  formacija, izuzeci i ronioci stoje
+ *   shield  SoftReference   štit koji primi jedan pogodak
+ *   fullgc  Full GC         odmah briše najniži red i sve izuzetke
+ *   life    -Xmx            +1 život (samo kad je neki izgubljen)
+ *
+ * Nasumični događaji (na ~10 s, bez ponavljanja zaredom):
+ *   divers  NullPointerException  objekti se odvajaju i obrušavaju na brod
+ *   storm   Exception storm       kiša izuzetaka sa najavom gde padaju
+ *   golden  HotSpot               zlatni objekti: ×5 poena i sigurna kapsula
+ *   alloc   Allocation spike      novi red objekata iznad formacije
+ *   supply  JIT warmup            dve kapsule padaju sa vrha
  */
 
 export const WORLD_W = 960
@@ -25,7 +42,30 @@ export const HIT_PENALTY = 100
 export const START_LIVES = 3
 export const INTRO = 1 // sekunde ulaska formacije
 export const WAVE_PAUSE = 1.5
-export const RAPID_TIME = 7
+
+/** Trajanje power-upova sa tajmerom, u sekundama. */
+export const POWER_TIME = { rapid: 7, spread: 7, pierce: 6, freeze: 3.5 }
+export const POWERS = {
+  rapid: { label: 'Parallel GC', short: '×2' },
+  spread: { label: 'G1 Regions', short: 'G1' },
+  pierce: { label: 'ZGC', short: 'Z' },
+  freeze: { label: 'Stop-the-World', short: '||' },
+  shield: { label: 'SoftReference', short: '{ }' },
+  fullgc: { label: 'Full GC', short: 'GC' },
+  life: { label: '-Xmx', short: '+1' },
+}
+const POWER_WEIGHTS = { rapid: 3, spread: 3, pierce: 2.5, freeze: 2, shield: 2, fullgc: 1.5, life: 1 }
+
+export const EVENTS = {
+  divers: { title: 'NullPointerException', sub: 'objekti se obrušavaju!' },
+  storm: { title: 'Exception storm', sub: 'pazi gde padaju izuzeci' },
+  golden: { title: 'HotSpot', sub: 'zlatni objekti ×5 + power-up' },
+  alloc: { title: 'Allocation spike', sub: 'novi objekti na heap-u' },
+  supply: { title: 'JIT warmup', sub: 'pokupi kapsule' },
+}
+export const PICKUP = { w: 40, h: 22 }
+export const DIVE_BONUS = 2
+export const GOLD_BONUS = 5
 
 const PLAYER_SPEED = 470
 const PLAYER_W = spriteCols('player') * PLAYER_PX
@@ -40,6 +80,10 @@ const FIRE_BUFFER = 0.15
 const BOLT = { w: 10, h: 22 }
 const INVULN = 1.8
 const CATCH_POINTS = 15
+const DROP_CHANCE = 0.09
+const PICKUP_SPEED = 125
+const SPREAD_VX = 230
+const WARN_TIME = 0.75 // najava pre nego što izuzetak iz oluje padne
 
 const COLS = 10
 const ROW_KINDS = ['dimm', 'cup', 'cup', 'chip', 'chip']
@@ -107,7 +151,15 @@ export function createEngine() {
   let intro = 0
   let pause = 0
   let cooldown = 0
-  let power = 0
+  const powers = { rapid: 0, spread: 0, pierce: 0, freeze: 0 }
+  let shield = false
+  let pickups = []
+  let warnings = []
+  let storm = 0
+  let stormIn = 0
+  let eventIn = rand(6, 8)
+  let lastEvent = null
+  let diveIn = 0
   let fireIn = 1.4
   let ufoIn = rand(12, 18)
   let stepIn = 0.5
@@ -128,6 +180,10 @@ export function createEngine() {
     waves: 0,
     livesLost: 0,
     maxCombo: 0,
+    dives: 0,
+    golden: 0,
+    powerups: {},
+    events: [],
   }
 
   function spawnWave() {
@@ -160,6 +216,7 @@ export function createEngine() {
 
   function placeInvaders() {
     for (const inv of invaders) {
+      if (inv.dive) continue
       inv.x = inv.hx + formation.dx
       inv.y = inv.hy + formation.dy
     }
@@ -225,12 +282,23 @@ export function createEngine() {
     combo = 0
   }
 
-  function fire(events) {
+  /** Jedna salva: dupla sa Parallel GC, lepeza sa G1 Regions (mogu zajedno). */
+  function volley() {
+    const offsets = powers.rapid > 0 ? [-12, 12] : [0]
+    const spreads = powers.spread > 0 ? [-SPREAD_VX, 0, SPREAD_VX] : [0]
+    const out = []
+    for (const dx of offsets) for (const vx of spreads) out.push({ dx, vx })
+    return out
+  }
+
+  function fire(events, salvo) {
     const nose = PLAYER_Y - PLAYER_H / 2 - SHOT.h
-    const offsets = power > 0 ? [-12, 12] : [0]
-    for (const dx of offsets) shots.push({ x: player.x + dx, y: nose })
-    stats.shots += offsets.length
-    cooldown = power > 0 ? RAPID_COOLDOWN : COOLDOWN
+    const pierce = powers.pierce > 0
+    for (const { dx, vx } of salvo) {
+      shots.push({ x: player.x + dx, y: nose, vx, pierce, hits: pierce ? new Set() : null, scored: false })
+    }
+    stats.shots += salvo.length
+    cooldown = powers.rapid > 0 ? RAPID_COOLDOWN : COOLDOWN
     player.flash = 0.08
     events.push({ type: 'shoot' })
   }
@@ -243,12 +311,40 @@ export function createEngine() {
     const half = PLAYER_W / 2 + 6
     player.x = clamp(player.x + dir * PLAYER_SPEED * dt, half, WORLD_W - half)
     cooldown -= dt
-    const limit = power > 0 ? MAX_SHOTS * 2 : MAX_SHOTS
-    if ((keys.fire || fireBuffer > 0) && cooldown <= 0 && shots.length < limit) {
-      fire(events)
+    const salvo = volley()
+    const limit = (powers.rapid > 0 ? MAX_SHOTS * 2 : MAX_SHOTS) * salvo.length
+    if ((keys.fire || fireBuffer > 0) && cooldown <= 0 && shots.length + salvo.length <= limit) {
+      fire(events, salvo)
       fireBuffer = 0
     }
     fireBuffer = Math.max(0, fireBuffer - dt)
+  }
+
+  /** Uništen objekat: poeni sa combo-om, bonus za ronioca i zlatni, ponekad kapsula. */
+  function destroy(target, events) {
+    let points = KINDS[target.kind].points * comboMultiplier(combo)
+    if (target.dive) points *= DIVE_BONUS
+    if (target.gold) points *= GOLD_BONUS
+    points = Math.round(points)
+    combo++
+    stats.maxCombo = Math.max(stats.maxCombo, combo)
+    stats.collected++
+    stats.byKind[target.kind]++
+    if (target.dive) stats.dives++
+    if (target.gold) stats.golden++
+    invaders = invaders.filter((inv) => inv !== target)
+    events.push({
+      type: 'kill',
+      x: target.x,
+      y: target.y,
+      kind: target.kind,
+      points,
+      combo,
+      gold: !!target.gold,
+      dive: !!target.dive,
+    })
+    const chance = target.gold ? 1 : target.dive ? 0.3 : DROP_CHANCE
+    if (Math.random() < chance && (target.gold || pickups.length < 2)) dropPickup(target.x, target.y, events)
   }
 
   function updateShots(dt, events) {
@@ -256,60 +352,65 @@ export function createEngine() {
     for (const shot of shots) {
       const prevBottom = shot.y + SHOT.h
       shot.y -= SHOT.speed * dt
+      shot.x += shot.vx * dt
       const box = { x0: shot.x - SHOT.w / 2, x1: shot.x + SHOT.w / 2, y0: shot.y, y1: prevBottom }
 
-      if (shot.y + SHOT.h < 0) {
-        breakCombo(events)
+      if (shot.y + SHOT.h < 0 || shot.x < -10 || shot.x > WORLD_W + 10) {
+        if (!shot.scored) breakCombo(events)
         continue
       }
 
-      const wall = bunkerContact(box.x0, box.x1, prevBottom, shot.y)
-      if (wall) {
-        erode(wall, 2)
-        events.push({ type: 'erode', x: wall.x, y: wall.y, up: true })
-        breakCombo(events)
-        continue
+      // ZGC hici prolaze kroz bunkere bez oštećenja.
+      if (!shot.pierce) {
+        const wall = bunkerContact(box.x0, box.x1, prevBottom, shot.y)
+        if (wall) {
+          erode(wall, 2)
+          events.push({ type: 'erode', x: wall.x, y: wall.y, up: true })
+          breakCombo(events)
+          continue
+        }
       }
 
       const bolt = bolts.find((b) => overlaps(box, { x0: b.x - BOLT.w / 2, x1: b.x + BOLT.w / 2, y0: b.y, y1: b.y + BOLT.h }))
       if (bolt) {
         bolts = bolts.filter((b) => b !== bolt)
         stats.caught++
+        shot.scored = true
         events.push({ type: 'catch', x: bolt.x, y: bolt.y + BOLT.h / 2, points: CATCH_POINTS })
-        continue
+        if (!shot.pierce) continue
       }
 
       // Pogađa se najniži protivnik na putanji (prvi na koga hitac naiđe).
       let target = null
       for (const inv of invaders) {
+        if (shot.hits?.has(inv.id)) continue
         if (overlaps(box, rectOf(inv)) && (!target || inv.y > target.y)) target = inv
       }
       if (target) {
         stats.hits++
+        shot.scored = true
         target.hp--
         if (target.hp > 0) {
           target.flash = 0.12
           events.push({ type: 'damage', x: target.x, y: target.y, kind: target.kind })
         } else {
-          const points = Math.round(KINDS[target.kind].points * comboMultiplier(combo))
-          combo++
-          stats.maxCombo = Math.max(stats.maxCombo, combo)
-          stats.collected++
-          stats.byKind[target.kind]++
-          invaders = invaders.filter((inv) => inv !== target)
-          events.push({ type: 'kill', x: target.x, y: target.y, kind: target.kind, points, combo })
+          destroy(target, events)
         }
-        continue
+        if (!shot.pierce) continue
+        shot.hits.add(target.id)
       }
 
       if (ufo && overlaps(box, rectOf(ufo))) {
         const points = UFO_POINTS[Math.floor(Math.random() * UFO_POINTS.length)]
         stats.hits++
         stats.ufos++
-        power = RAPID_TIME
+        shot.scored = true
         events.push({ type: 'ufo', x: ufo.x, y: ufo.y, points })
+        // System.gc() uvek daje Parallel GC, a ponekad ispusti i kapsulu.
+        grant('rapid', events)
+        if (Math.random() < 0.5) dropPickup(ufo.x, ufo.y, events)
         ufo = null
-        continue
+        if (!shot.pierce) continue
       }
 
       kept.push(shot)
@@ -317,7 +418,244 @@ export function createEngine() {
     shots = kept
   }
 
+  /* ---------- power-upi ---------- */
+
+  function rollPower() {
+    const pool = Object.entries(POWER_WEIGHTS).filter(([kind]) => kind !== 'life' || lives < START_LIVES)
+    let r = Math.random() * pool.reduce((sum, [, w]) => sum + w, 0)
+    for (const [kind, w] of pool) {
+      r -= w
+      if (r <= 0) return kind
+    }
+    return pool[0][0]
+  }
+
+  function dropPickup(x, y, events, kind = rollPower()) {
+    pickups.push({ id: nextId++, kind, x: clamp(x, 30, WORLD_W - 30), y, vy: PICKUP_SPEED, age: 0 })
+    events.push({ type: 'drop', x, y, kind })
+  }
+
+  /** Primeni power-up (pokupljen ili dobijen od System.gc()). */
+  function grant(kind, events) {
+    stats.powerups[kind] = (stats.powerups[kind] ?? 0) + 1
+    if (kind in POWER_TIME) powers[kind] = POWER_TIME[kind]
+    if (kind === 'shield') shield = true
+    if (kind === 'life') lives = Math.min(START_LIVES, lives + 1)
+    events.push({ type: 'power', kind, x: player.x, y: PLAYER_Y })
+    if (kind === 'fullgc') fullGc(events)
+  }
+
+  /** Full GC: talas briše sve izuzetke i ceo najniži red formacije. */
+  function fullGc(events) {
+    const caught = bolts.length
+    bolts = []
+    warnings = []
+    const parked = invaders.filter((inv) => !inv.dive)
+    const lowRow = parked.length ? Math.max(...parked.map((inv) => inv.hy)) : null
+    const victims = invaders.filter((inv) => inv.dive || inv.hy === lowRow)
+    const kills = []
+    let points = caught * CATCH_POINTS
+    for (const inv of victims) {
+      const value = KINDS[inv.kind].points * (inv.gold ? GOLD_BONUS : 1)
+      points += value
+      stats.collected++
+      stats.byKind[inv.kind]++
+      kills.push({ x: inv.x, y: inv.y, kind: inv.kind })
+    }
+    invaders = invaders.filter((inv) => !victims.includes(inv))
+    events.push({ type: 'fullgc', kills, points })
+  }
+
+  function updatePickups(dt, events) {
+    const ship = { x0: player.x - PLAYER_W / 2 - 6, x1: player.x + PLAYER_W / 2 + 6, y0: PLAYER_Y - PLAYER_H, y1: PLAYER_Y + PLAYER_H }
+    const kept = []
+    for (const p of pickups) {
+      p.age += dt
+      p.y += p.vy * dt
+      if (p.y - PICKUP.h / 2 > WORLD_H) continue
+      const box = { x0: p.x - PICKUP.w / 2, x1: p.x + PICKUP.w / 2, y0: p.y - PICKUP.h / 2, y1: p.y + PICKUP.h / 2 }
+      if (player.alive && overlaps(box, ship)) {
+        grant(p.kind, events)
+        continue
+      }
+      kept.push(p)
+    }
+    pickups = kept
+  }
+
+  /* ---------- nasumični događaji ---------- */
+
+  function canAlloc() {
+    const parked = invaders.filter((inv) => !inv.dive)
+    if (!parked.length) return false
+    const top = Math.min(...parked.map((inv) => inv.hy)) - GAP_Y
+    const bottom = Math.max(...parked.map((inv) => inv.y + inv.h / 2))
+    return top + formation.dy >= 64 && bottom < OOM_Y - 120
+  }
+
+  function startEvent(events) {
+    const options = ['divers', 'storm', 'golden', 'supply']
+    if (canAlloc()) options.push('alloc')
+    const pool = options.filter((id) => id !== lastEvent)
+    const id = pool[Math.floor(Math.random() * pool.length)]
+    lastEvent = id
+    stats.events.push(id)
+
+    if (id === 'divers') {
+      launchDivers(Math.min(2 + Math.floor(wave / 2), 4))
+    } else if (id === 'storm') {
+      storm = 4.5
+      stormIn = 0.3
+    } else if (id === 'golden') {
+      const pool2 = invaders.filter((inv) => !inv.gold && !inv.dive)
+      for (let i = 0; i < 3 && pool2.length; i++) {
+        const [inv] = pool2.splice(Math.floor(Math.random() * pool2.length), 1)
+        inv.gold = true
+        inv.hp = 1
+      }
+    } else if (id === 'alloc') {
+      const parked = invaders.filter((inv) => !inv.dive)
+      const hy = Math.min(...parked.map((inv) => inv.hy)) - GAP_Y
+      const x0 = (WORLD_W - (COLS - 1) * GAP_X) / 2
+      for (let col = 0; col < COLS; col++) {
+        invaders.push({
+          id: nextId++,
+          kind: 'chip',
+          col,
+          hx: x0 + col * GAP_X,
+          hy,
+          x: 0,
+          y: 0,
+          w: spriteCols('chip') * PX,
+          h: spriteRows('chip') * PX,
+          hp: 1,
+          flash: 0,
+          appear: 0,
+        })
+      }
+      total += COLS
+      placeInvaders()
+    } else if (id === 'supply') {
+      const a = rand(120, WORLD_W / 2 - 60)
+      const b = rand(WORLD_W / 2 + 60, WORLD_W - 120)
+      dropPickup(a, -20, events)
+      dropPickup(b, -60, events)
+    }
+    events.push({ type: 'event', id })
+  }
+
+  /** Ronioci: objekti sa dna formacije se odvajaju i obrušavaju ka brodu. */
+  function launchDivers(count) {
+    const bottom = new Map()
+    for (const inv of invaders) {
+      if (inv.dive) continue
+      const current = bottom.get(inv.col)
+      if (!current || inv.hy > current.hy) bottom.set(inv.col, inv)
+    }
+    const pool = [...bottom.values()]
+    for (let i = 0; i < count && pool.length > 1; i++) {
+      const [inv] = pool.splice(Math.floor(Math.random() * pool.length), 1)
+      inv.dive = { phase: 'down', t: 0, vx: 0, wobble: rand(0, Math.PI * 2), delay: i * 0.35 }
+    }
+  }
+
+  function updateDivers(dt, events) {
+    const ship = {
+      x0: player.x - PLAYER_W * 0.4,
+      x1: player.x + PLAYER_W * 0.4,
+      y0: PLAYER_Y - PLAYER_H * 0.4,
+      y1: PLAYER_Y + PLAYER_H * 0.5,
+    }
+    for (const inv of [...invaders]) {
+      const d = inv.dive
+      if (!d) continue
+      if (d.delay > 0) {
+        // Kratko "drhtanje" u mestu pre skoka: najava.
+        d.delay -= dt
+        inv.x = inv.hx + formation.dx + Math.sin(elapsed * 60) * 2
+        inv.y = inv.hy + formation.dy
+        continue
+      }
+      d.t += dt
+      if (d.phase === 'down') {
+        const speed = 190 + wave * 14 + Math.min(d.t, 2) * 60
+        const target = clamp(player.x - inv.x, -1, 1)
+        d.vx += target * 520 * dt
+        d.vx = clamp(d.vx * (1 - dt * 0.8), -260, 260)
+        inv.x = clamp(inv.x + d.vx * dt + Math.sin(d.t * 5 + d.wobble) * 90 * dt, 20, WORLD_W - 20)
+        inv.y += speed * dt
+        if (inv.y > WORLD_H + 30) {
+          d.phase = 'back'
+          inv.y = -30
+        }
+        if (player.alive && player.invuln <= 0 && overlaps(rectOf(inv), ship)) {
+          invaders = invaders.filter((other) => other !== inv)
+          events.push({ type: 'crash', x: inv.x, y: inv.y, kind: inv.kind })
+          hitPlayer(events)
+          if (dead) return
+        }
+      } else {
+        // Povratak na svoje mesto u formaciji.
+        const hx = inv.hx + formation.dx
+        const hy = inv.hy + formation.dy
+        const dx = hx - inv.x
+        const dy = hy - inv.y
+        const dist = Math.hypot(dx, dy)
+        const step = 300 * dt
+        if (dist <= step) {
+          inv.dive = null
+          inv.x = hx
+          inv.y = hy
+        } else {
+          inv.x += (dx / dist) * step
+          inv.y += (dy / dist) * step
+        }
+      }
+    }
+  }
+
+  function updateStorm(dt) {
+    for (const w of warnings) w.t -= dt
+    for (const w of warnings.filter((w) => w.t <= 0)) {
+      bolts.push({ id: nextId++, x: w.x, y: -BOLT.h, vy: 380 + wave * 15 })
+    }
+    warnings = warnings.filter((w) => w.t > 0)
+    if (storm <= 0) return
+    storm -= dt
+    stormIn -= dt
+    if (stormIn <= 0) {
+      // Pola izuzetaka pada blizu broda, da oluja ne bi bila samo pozadina.
+      const x = Math.random() < 0.5 ? player.x + rand(-80, 80) : rand(30, WORLD_W - 30)
+      warnings.push({ x: clamp(x, 20, WORLD_W - 20), t: WARN_TIME })
+      stormIn = rand(0.22, 0.38)
+    }
+  }
+
+  function updateEvents(dt, events) {
+    if (intro > 0) return
+    eventIn -= dt
+    if (eventIn <= 0 && invaders.length > 6) {
+      startEvent(events)
+      eventIn = rand(8.5, 11.5)
+    }
+    // Pojedinačni ronioci se javljaju i van događaja, češće kako vreme odmiče.
+    if (elapsed > 20) {
+      diveIn -= dt
+      if (diveIn <= 0) {
+        if (!invaders.some((inv) => inv.dive)) launchDivers(1)
+        diveIn = rand(6, 10) - Math.min(elapsed / 20, 3)
+      }
+    }
+  }
+
   function hitPlayer(events) {
+    if (shield) {
+      shield = false
+      player.invuln = 1
+      bolts = []
+      events.push({ type: 'shield-break', x: player.x, y: PLAYER_Y })
+      return
+    }
     lives--
     stats.livesLost++
     combo = 0
@@ -383,6 +721,7 @@ export function createEngine() {
       let minX = Infinity
       let maxX = -Infinity
       for (const inv of invaders) {
+        if (inv.dive) continue
         minX = Math.min(minX, inv.hx - inv.w / 2)
         maxX = Math.max(maxX, inv.hx + inv.w / 2)
       }
@@ -397,7 +736,10 @@ export function createEngine() {
       }
     }
     placeInvaders()
-    for (const inv of invaders) inv.flash = Math.max(0, inv.flash - dt)
+    for (const inv of invaders) {
+      inv.flash = Math.max(0, inv.flash - dt)
+      if (inv.appear !== undefined && inv.appear < 1) inv.appear = Math.min(1, inv.appear + dt * 2.5)
+    }
 
     // Marš: frejm animacije i ton ubrzavaju kako formacija ostaje bez objekata.
     stepIn -= dt
@@ -410,7 +752,9 @@ export function createEngine() {
 
     invadersEatBunkers()
 
-    const lowest = Math.max(...invaders.map((inv) => inv.y + inv.h / 2))
+    const parked = invaders.filter((inv) => !inv.dive)
+    if (!parked.length) return
+    const lowest = Math.max(...parked.map((inv) => inv.y + inv.h / 2))
     if (lowest >= OOM_Y) {
       player.alive = false
       die('oom', events)
@@ -422,7 +766,7 @@ export function createEngine() {
     const maxBolts = Math.min(2 + wave, 6)
     if (fireIn <= 0 && bolts.length < maxBolts) {
       const bottom = new Map()
-      for (const inv of invaders) {
+      for (const inv of parked) {
         const current = bottom.get(inv.col)
         if (!current || inv.y > current.y) bottom.set(inv.col, inv)
       }
@@ -480,11 +824,21 @@ export function createEngine() {
       const events = []
       if (dead) return events
       elapsed += dt
-      power = Math.max(0, power - dt)
+      for (const kind of Object.keys(powers)) {
+        const before = powers[kind]
+        powers[kind] = Math.max(0, before - dt)
+        if (before > 0 && powers[kind] === 0) events.push({ type: 'power-end', kind })
+      }
+      // Stop-the-World: sve osim kolektora stoji (izuzeci ostaju u vazduhu i i dalje bole).
+      const frozen = powers.freeze > 0
+      const worldDt = frozen ? 0 : dt
 
       updatePlayer(dt, events)
       updateShots(dt, events)
-      if (!dead) updateBolts(dt, events)
+      updatePickups(dt, events)
+      if (!dead) updateBolts(worldDt, events)
+      if (!dead) updateDivers(worldDt, events)
+      if (!dead && !frozen) updateStorm(dt)
 
       if (pause > 0) {
         pause -= dt
@@ -499,23 +853,30 @@ export function createEngine() {
           stats.waves++
           const bonus = 150 + 50 * wave
           bolts = []
+          warnings = []
+          storm = 0
           ufo = null
           pause = WAVE_PAUSE
           events.push({ type: 'wave', wave, bonus })
-        } else {
+        } else if (!frozen) {
           updateFormation(dt, events)
           updateUfo(dt, events)
+          if (!dead) updateEvents(dt, events)
         }
       }
       return events
     },
 
     view() {
-      const lowest = invaders.length ? Math.max(...invaders.map((inv) => inv.y + inv.h / 2)) : 0
+      const parked = invaders.filter((inv) => !inv.dive)
+      const lowest = parked.length ? Math.max(...parked.map((inv) => inv.y + inv.h / 2)) : 0
       return {
         player,
         lives,
-        power,
+        powers,
+        shield,
+        pickups,
+        warnings,
         shots,
         bolts,
         invaders,
@@ -536,7 +897,11 @@ export function createEngine() {
         lives,
         wave,
         heap: pause > 0 || total === 0 ? 0 : invaders.length / total,
-        power: power > 0,
+        shield,
+        // Zaokruženo na sekundu, da se statusna traka ne osvežava svaki frejm.
+        powers: Object.entries(powers)
+          .filter(([, left]) => left > 0)
+          .map(([kind, left]) => ({ kind, left: Math.ceil(left) })),
       }
     },
 
@@ -547,10 +912,22 @@ export function createEngine() {
       if (stats.byKind.dimm) learned.push({ term: 'Memory leak', text: 'Objekat na koji neko i dalje drži referencu, pa ga GC ne može osloboditi.' })
       if (stats.ufos) learned.push({ term: 'System.gc()', text: 'Samo predlog JVM-u da pokrene Full GC; ne garantuje da će se desiti.' })
       if (stats.caught) learned.push({ term: 'try / catch', text: 'Uhvaćen izuzetak ne ruši program; nehvaćen se penje uz stek poziva.' })
+      const got = (kind) => stats.powerups[kind] > 0
+      if (got('rapid')) learned.push({ term: 'Parallel GC', text: 'Više niti istovremeno čisti heap; cilj je najveći throughput, uz stop-the-world pauze.' })
+      if (got('spread')) learned.push({ term: 'G1 GC', text: 'Deli heap na regione jednake veličine i prvo čisti one sa najviše smeća (Garbage-First). Podrazumevani GC od Jave 9.' })
+      if (got('pierce')) learned.push({ term: 'ZGC', text: 'Kolektor niske latencije: skoro sav posao radi konkurentno, pa pauze ostaju ispod milisekunde i na ogromnom heap-u.' })
+      if (got('freeze')) learned.push({ term: 'Stop-the-World', text: 'Pauza u kojoj JVM zaustavlja sve niti aplikacije da bi GC bezbedno radio.' })
+      if (got('shield')) learned.push({ term: 'SoftReference', text: 'GC čuva takav objekat dok ima memorije, a briše ga tek kada je ponestane; zgodno za keš.' })
+      if (got('fullgc')) learned.push({ term: 'Full GC', text: 'Čisti ceo heap (Young i Old Gen); najduža i najskuplja pauza.' })
+      if (got('life')) learned.push({ term: '-Xmx', text: 'Opcija JVM-a koja postavlja najveću dozvoljenu veličinu heap-a.' })
+      if (stats.events.includes('divers')) learned.push({ term: 'NullPointerException', text: 'Poziv metode ili polja preko reference koja je null.' })
+      if (stats.golden) learned.push({ term: 'HotSpot JIT', text: 'JVM prati kod koji se najčešće izvršava ("hot spots") i kompajlira ga u mašinski kod.' })
       if (dead === 'oom') learned.push({ term: 'OutOfMemoryError', text: 'Heap je pun, a GC ne može da oslobodi dovoljno mesta.' })
       return {
         ...stats,
         byKind: { ...stats.byKind },
+        powerups: { ...stats.powerups },
+        events: [...stats.events],
         accuracy: stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0,
         wave,
         death: dead,

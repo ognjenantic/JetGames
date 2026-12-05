@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
+import { sfx } from '../audio/sfx.js'
 import { PRODUCTS, getProduct } from '../data/products.js'
 import { getGame } from '../games/registry.js'
 import { topForGame, topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
@@ -8,7 +9,12 @@ import Panel from '../ui/Panel.jsx'
 import ProductLogo from '../ui/ProductLogo.jsx'
 import ProductTheme from '../ui/ProductTheme.jsx'
 
-const MEDALS = ['bg-amber-300 text-ink', 'bg-slate-300 text-ink', 'bg-orange-400 text-ink']
+// Medalje za prva tri mesta, sa sjajem u svojoj boji.
+const MEDALS = [
+  'bg-amber-300 text-ink shadow-[0_0_14px_var(--color-amber-300)]',
+  'bg-slate-300 text-ink shadow-[0_0_12px_var(--color-slate-300)]',
+  'bg-orange-400 text-ink shadow-[0_0_12px_var(--color-orange-400)]',
+]
 const OVERALL = 'overall'
 
 /** Svaka igra ima svoju listu (tab po proizvodu, kao editor tabovi u IDE-u), plus tab „Ukupno“. */
@@ -25,8 +31,11 @@ export default function LeaderboardScreen() {
 
   return (
     <ProductTheme product={product} className="grid h-full animate-screen-in place-items-center p-8">
-      <Panel className="flex w-full max-w-3xl flex-col gap-6">
-        <h1 className="text-3xl font-bold tracking-tight">Leaderboard</h1>
+      <Panel neon className="flex w-full max-w-3xl flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <p className="arcade-text text-[11px]">High scores</p>
+          <h1 className="glitch-in text-3xl font-bold tracking-tight">Leaderboard</h1>
+        </div>
 
         <div className="-mx-7 flex overflow-x-auto border-b border-line px-7" role="tablist">
           <TabButton active={tab === OVERALL} onClick={() => setTab(OVERALL)}>
@@ -52,12 +61,13 @@ export default function LeaderboardScreen() {
             </p>
           </div>
         ) : (
-          <ol className="flex flex-col gap-0.5 font-mono text-sm">
+          <ol key={tab} className="flex flex-col gap-0.5 font-mono text-sm">
             {rows.map((row, index) => (
               <li
                 key={`${row.nickname}-${row.date ?? index}`}
-                className={`flex h-10 items-center gap-4 rounded-md px-3 transition-colors duration-100 ${
-                  row.nickname === nickname ? 'bg-selection' : 'hover:bg-raised'
+                style={{ animationDelay: `${index * 45}ms` }}
+                className={`row-in flex h-10 items-center gap-4 rounded-md px-3 transition-colors duration-100 ${
+                  row.nickname === nickname ? 'bg-selection' : index === 0 ? 'leader-first' : 'hover:bg-raised'
                 }`}
               >
                 <span
@@ -66,7 +76,9 @@ export default function LeaderboardScreen() {
                   {index + 1}
                 </span>
                 <span className="flex-1 truncate font-sans font-semibold">{row.nickname}</span>
-                <span className="text-lg font-bold text-accent tabular-nums">{row.score}</span>
+                <span className={`font-bold text-accent tabular-nums ${index === 0 ? 'score-main text-xl' : 'text-lg'}`}>
+                  {row.score}
+                </span>
               </li>
             ))}
           </ol>
@@ -86,7 +98,11 @@ function TabButton({ active, onClick, children }) {
       type="button"
       role="tab"
       aria-selected={active}
-      onClick={onClick}
+      onPointerEnter={(event) => !active && event.pointerType === 'mouse' && sfx.play('hover')}
+      onClick={() => {
+        if (!active) sfx.play('tab')
+        onClick()
+      }}
       className={`relative flex h-10 shrink-0 cursor-pointer items-center gap-2 px-3 text-[13px] whitespace-nowrap transition-colors duration-100 outline-none after:absolute after:inset-x-1 after:bottom-0 after:h-[3px] after:rounded-t-sm after:transition-colors after:duration-200 focus-visible:bg-white/[0.06] ${
         active ? 'text-fg after:bg-accent' : 'text-fg-muted after:bg-transparent hover:bg-white/[0.05] hover:text-fg'
       }`}

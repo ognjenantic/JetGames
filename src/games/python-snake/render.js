@@ -455,7 +455,15 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     ctx.globalAlpha = 1
   }
 
+  /** Centar polja table u koordinatama prozora, za iskakuće oznake GameShell-a. */
+  function clientPoint(cell) {
+    const rect = canvas.getBoundingClientRect()
+    const point = center(cell)
+    return { x: rect.left + point.x, y: rect.top + point.y }
+  }
+
   return {
+    clientPoint,
     resize,
     burst,
     /** Kratko podrhtavanje table (konflikt, sudar). */

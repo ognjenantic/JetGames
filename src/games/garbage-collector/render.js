@@ -4,7 +4,9 @@ import {
   INTRO,
   OOM_Y,
   PLAYER_PX,
+  PICKUP,
   PLAYER_Y,
+  POWERS,
   PX,
   UFO_PX,
   WAVE_PAUSE,
@@ -72,6 +74,15 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     cup: theme.via,
     dimm: mix(theme.to, '#ffffff', 0.18),
   }
+  const POWER_COLOR = {
+    rapid: theme.to,
+    spread: theme.from,
+    pierce: theme.via,
+    freeze: mix(theme.to, '#ffffff', 0.55),
+    shield: mix(theme.from, '#ffffff', 0.45),
+    fullgc: '#ffffff',
+    life: mix(theme.danger, '#ffffff', 0.2),
+  }
   const gradientAt = (t) => (t < 0.5 ? mix(theme.from, theme.via, t * 2) : mix(theme.via, theme.to, (t - 0.5) * 2))
 
   let width = 0
@@ -86,6 +97,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
   let texts = []
   let shake = 0
   let hitFlash = 0
+  let banner = null
   const cache = new Map()
 
   /* ---------- sprajtovi ---------- */
@@ -102,7 +114,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
         return gradientAt(clamp01(0.75 * (c / (cols - 1)) + 0.25 * (1 - r / (rows - 1))))
       }
     }
-    let main = KIND_COLOR[name]
+    let main = variant === 'gold' ? GOLD : KIND_COLOR[name]
     if (variant === 'hurt') main = mix(main, theme.ink, 0.4)
     const dark = mix(main, '#000000', 0.45)
     const body = mix(main, '#000000', 0.62) // crno kućište čipova na RAM modulu
@@ -152,7 +164,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     out.width = base.width + pad * 2
     out.height = base.height + pad * 2
     const o = out.getContext('2d')
-    const glowColor = name === 'player' || name === 'ufo' ? theme.via : KIND_COLOR[name]
+    const glowColor = name === 'player' || name === 'ufo' ? theme.via : variant === 'gold' ? GOLD : KIND_COLOR[name]
     o.shadowColor = alpha(variant === 'flash' ? '#ffffff' : glowColor, 0.75)
     o.shadowBlur = glow
     o.drawImage(base, pad, pad)
@@ -294,7 +306,31 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
         y -= reducedMotion ? 0 : (1 - easeOutBack(t)) * 36
         a = t
       }
-      const variant = inv.flash > 0 ? 'flash' : inv.kind === 'dimm' && inv.hp === 1 ? 'hurt' : 'normal'
+      if (inv.appear !== undefined && inv.appear < 1) {
+        // Allocation spike: novi red "izranja" odozgo.
+        y -= reducedMotion ? 0 : (1 - easeOutBack(inv.appear)) * 30
+        a = inv.appear
+      }
+      const variant =
+        inv.flash > 0 ? 'flash' : inv.gold ? 'gold' : inv.kind === 'dimm' && inv.hp === 1 ? 'hurt' : 'normal'
+      if (inv.gold && !reducedMotion) {
+        const pulse = 0.5 + 0.5 * Math.sin(view.elapsed * 6 + inv.id)
+        const g = ctx.createRadialGradient(inv.x, y, 4, inv.x, y, 38)
+        g.addColorStop(0, alpha(GOLD, 0.28 * pulse))
+        g.addColorStop(1, alpha(GOLD, 0))
+        ctx.fillStyle = g
+        ctx.fillRect(inv.x - 38, y - 38, 76, 76)
+      }
+      if (inv.dive && inv.dive.delay <= 0 && !reducedMotion) {
+        // Trag ronioca.
+        ctx.fillStyle = alpha(theme.danger, 0.18)
+        ctx.beginPath()
+        ctx.moveTo(inv.x - inv.w / 3, y - inv.h / 2)
+        ctx.lineTo(inv.x + inv.w / 3, y - inv.h / 2)
+        ctx.lineTo(inv.x, y - inv.h / 2 - 34)
+        ctx.closePath()
+        ctx.fill()
+      }
       sprite(inv.kind, view.frame, variant, inv.x, y, PX, a)
     }
   }
@@ -323,14 +359,22 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     ctx.shadowColor = theme.via
     ctx.shadowBlur = 10 * k
     for (const shot of shots) {
-      const g = ctx.createLinearGradient(0, shot.y, 0, shot.y + 30)
+      const len = shot.pierce ? 42 : 30
+      const w = shot.pierce ? 6 : 4
+      ctx.save()
+      ctx.translate(shot.x, shot.y)
+      // Hici iz lepeze (G1 Regions) su nagnuti u pravcu leta.
+      if (shot.vx) ctx.rotate(Math.atan2(shot.vx, 920))
+      const g = ctx.createLinearGradient(0, 0, 0, len)
       g.addColorStop(0, '#ffffff')
-      g.addColorStop(0.35, theme.from)
+      g.addColorStop(0.35, shot.pierce ? theme.to : theme.from)
       g.addColorStop(1, alpha(theme.via, 0))
       ctx.fillStyle = g
+      if (shot.pierce) ctx.shadowColor = theme.to
       ctx.beginPath()
-      ctx.roundRect(shot.x - 2, shot.y, 4, 30, 2)
+      ctx.roundRect(-w / 2, 0, w, len, w / 2)
       ctx.fill()
+      ctx.restore()
     }
     ctx.restore()
   }
@@ -362,8 +406,119 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     ctx.restore()
   }
 
+  /** Kapsule power-upova: zaobljena pločica sa kratkom oznakom, blago se ljulja dok pada. */
+  function drawPickups(pickups, elapsed) {
+    const k = scale * dpr
+    ctx.save()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const p of pickups) {
+      const color = POWER_COLOR[p.kind]
+      const sway = reducedMotion ? 0 : Math.sin(p.age * 4 + p.id) * 0.12
+      const pulse = reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(elapsed * 8 + p.id)
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      ctx.rotate(sway)
+      ctx.shadowColor = color
+      ctx.shadowBlur = 16 * k * pulse
+      ctx.fillStyle = alpha(theme.panel, 0.92)
+      ctx.strokeStyle = color
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.roundRect(-PICKUP.w / 2, -PICKUP.h / 2, PICKUP.w, PICKUP.h, PICKUP.h / 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.fillStyle = color
+      ctx.font = `700 12px ${MONO}`
+      ctx.fillText(POWERS[p.kind].short, 0, 1)
+      ctx.restore()
+      // Ime ispod kapsule, da se zna šta se kupi.
+      ctx.globalAlpha = 0.7
+      ctx.fillStyle = theme.fg
+      ctx.font = `600 9px ${MONO}`
+      ctx.fillText(POWERS[p.kind].label, p.x, p.y + PICKUP.h / 2 + 9)
+      ctx.globalAlpha = 1
+    }
+    ctx.restore()
+  }
+
+  /** Exception storm: crveni marker na vrhu i blaga kolona gde će izuzetak pasti. */
+  function drawWarnings(warnings, elapsed) {
+    for (const w of warnings) {
+      const t = 1 - w.t / 0.75
+      const blink = reducedMotion ? 1 : 0.6 + 0.4 * Math.sin(elapsed * 30)
+      const g = ctx.createLinearGradient(0, 0, 0, PLAYER_Y)
+      g.addColorStop(0, alpha(theme.danger, 0.22 * t))
+      g.addColorStop(1, alpha(theme.danger, 0))
+      ctx.fillStyle = g
+      ctx.fillRect(w.x - 7, 0, 14, PLAYER_Y)
+      ctx.fillStyle = alpha(theme.danger, (0.5 + 0.5 * t) * blink)
+      ctx.beginPath()
+      ctx.moveTo(w.x - 8, 6)
+      ctx.lineTo(w.x + 8, 6)
+      ctx.lineTo(w.x, 18)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+
+  /** Stop-the-World: hladan plavi ton preko polja i ram koji "pulsira". */
+  function drawFreeze(view) {
+    const left = view.powers.freeze
+    if (left <= 0) return
+    const fade = Math.min(1, left / 0.5)
+    ctx.fillStyle = alpha(POWER_COLOR.freeze, 0.07 * fade)
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.strokeStyle = alpha(POWER_COLOR.freeze, 0.45 * fade)
+    ctx.lineWidth = 2
+    ctx.strokeRect(4, 4, WORLD_W - 8, WORLD_H - 8)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = `700 12px ${MONO}`
+    ctx.fillStyle = alpha(POWER_COLOR.freeze, 0.85 * fade)
+    ctx.fillText(`|| Stop-the-World ${left.toFixed(1)}s`, 14, 14)
+  }
+
+  /** Najava nasumičnog događaja na sredini polja. */
+  function drawBanner(dt) {
+    if (!banner) return
+    banner.age += dt
+    const life = 2.2
+    if (banner.age >= life) {
+      banner = null
+      return
+    }
+    const t = banner.age / life
+    const a = t < 0.1 ? t / 0.1 : t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1
+    const pop = reducedMotion ? 1 : easeOutBack(clamp01(banner.age / 0.3))
+    ctx.save()
+    ctx.globalAlpha = a
+    ctx.translate(WORLD_W / 2, 250)
+    ctx.scale(pop, pop)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const line = ctx.createLinearGradient(-200, 0, 200, 0)
+    line.addColorStop(0, alpha(banner.color, 0))
+    line.addColorStop(0.5, alpha(banner.color, 0.18))
+    line.addColorStop(1, alpha(banner.color, 0))
+    ctx.fillStyle = line
+    ctx.fillRect(-320, -34, 640, 68)
+    ctx.shadowColor = banner.color
+    ctx.shadowBlur = 18 * scale * dpr
+    ctx.fillStyle = banner.color
+    ctx.font = `800 30px ${MONO}`
+    ctx.fillText(banner.title, 0, -8)
+    ctx.shadowBlur = 0
+    ctx.fillStyle = theme.fg
+    ctx.font = `500 13px ${MONO}`
+    ctx.fillText(banner.sub, 0, 20)
+    ctx.restore()
+  }
+
   function drawPlayer(view) {
-    const { player, power, elapsed } = view
+    const { player, powers, shield, elapsed } = view
+    const power = powers.rapid
     if (!player.alive) return
     const blink = player.invuln > 0 && Math.floor(elapsed * 14) % 2 === 0
     const x = player.x
@@ -400,6 +555,22 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     }
 
     sprite('player', 0, 'normal', x, y, PLAYER_PX, blink ? 0.3 : 1)
+
+    // SoftReference: štit oko broda.
+    if (shield) {
+      const pulse = reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(elapsed * 5)
+      ctx.save()
+      ctx.strokeStyle = alpha(POWER_COLOR.shield, 0.7 * pulse)
+      ctx.shadowColor = POWER_COLOR.shield
+      ctx.shadowBlur = 12 * scale * dpr
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.ellipse(x, y - 2, 44, 30, 0, Math.PI, 0)
+      ctx.stroke()
+      ctx.fillStyle = alpha(POWER_COLOR.shield, 0.07)
+      ctx.fill()
+      ctx.restore()
+    }
 
     // Bljesak na vrhu topa pri pucnju.
     if (player.flash > 0) {
@@ -515,6 +686,21 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
 
   return {
     kindColor: (kind) => KIND_COLOR[kind],
+    powerColor: (kind) => POWER_COLOR[kind],
+    goldColor: () => GOLD,
+    /** Opasni događaji su crveni, povoljni u boji logotipa ili zlatni. */
+    eventColor: (id) =>
+      ({ divers: theme.danger, storm: theme.danger, golden: GOLD, alloc: theme.from, supply: theme.to })[id],
+
+    banner(title, sub, color = theme.danger) {
+      banner = { title, sub, color, age: 0 }
+    },
+
+    /** Full GC: talas preko celog polja. */
+    shockwave(x, y) {
+      rings.push({ x, y, radius: 700, life: 0.7, age: 0, color: '#ffffff' })
+      rings.push({ x, y, radius: 520, life: 0.55, age: 0, color: theme.via })
+    },
 
     resize(w, h) {
       width = w
@@ -532,6 +718,12 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     },
 
     explode,
+
+    /** Tačka sveta (960x600) u koordinatama prozora, za iskakuće oznake GameShell-a. */
+    clientPoint(x, y) {
+      const rect = canvas.getBoundingClientRect()
+      return { x: rect.left + ox + x * scale, y: rect.top + oy + y * scale }
+    },
 
     /** Uništen protivnik: krhotine u boji objekta, prsten i oslobođeni bitovi (0 i 1) koji se rasipaju. */
     kill(x, y, kind) {
@@ -604,12 +796,16 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
       drawGround(view)
       drawBunkers(view.bunkers)
       drawInvaders(view)
+      drawWarnings(view.warnings, view.elapsed)
       drawUfo(view.ufo, view.elapsed)
       drawBolts(view.bolts, view.elapsed)
       drawShots(view.shots)
+      drawPickups(view.pickups, view.elapsed)
       drawPlayer(view)
       drawSweep(view)
+      drawFreeze(view)
       drawEffects(dt)
+      drawBanner(dt)
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       drawHitFlash(dt)

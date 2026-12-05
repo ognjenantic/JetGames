@@ -1,5 +1,7 @@
 import { useStore } from 'zustand'
 import Button from '../ui/Button.jsx'
+import AudioControls from '../ui/AudioControls.jsx'
+import GraphicsToggle from '../ui/GraphicsToggle.jsx'
 import Kbd from '../ui/Kbd.jsx'
 
 /** Dijalog pauze preko table igre: nastavak, nova partija ili izlazak u meni. */
@@ -26,7 +28,7 @@ export default function PauseOverlay({ session, onRestart, onExit }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button autoFocus size="lg" onClick={resume}>
+          <Button autoFocus size="lg" sound={null} onClick={resume}>
             Nastavi
           </Button>
           <Button variant="ghost" onClick={onRestart}>
@@ -37,9 +39,15 @@ export default function PauseOverlay({ session, onRestart, onExit }) {
           </Button>
         </div>
 
-        <p className="flex items-center justify-center gap-2 text-xs text-fg-muted">
-          <Kbd>Esc</Kbd> nastavlja igru
-        </p>
+        <div className="flex items-center justify-between text-xs text-fg-muted">
+          <p className="flex items-center gap-2">
+            <Kbd>Esc</Kbd> nastavlja igru
+          </p>
+          <AudioControls className="-my-2 -mr-2" />
+        </div>
+
+        {/* U igri prekidač efekata nije u uglu (pokrio bi tablu), nego ovde. */}
+        <GraphicsToggle className="justify-between border-line bg-transparent shadow-none" />
       </div>
     </div>
   )

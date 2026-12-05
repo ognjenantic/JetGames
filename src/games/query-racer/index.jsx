@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 import { sfx } from '../../audio/sfx.js'
-import { EXECUTE, accuracy, createEngine, wpm } from './engine.js'
+import { EXECUTE, QUERY_BONUS, accuracy, createEngine, wpm } from './engine.js'
 import { SQL_COLORS, highlight } from './queries.js'
+
+const FLOW_LOST = 20 // od ovolikog niza se prekid posebno javlja
 
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')
 const EXECUTE_LABEL = IS_MAC ? '⌘↵' : 'Ctrl+Enter'
@@ -99,31 +101,33 @@ export default function QueryRacer({ session }) {
 
       const events = engine.input(key)
       if (events.length === 0) return
-      const { addScore, setCombo, popup, setSummary } = session.getState()
+      const { addScore, setCombo, popup, announce, setSummary } = session.getState()
+      // Flow: tačni znaci zaredom; na svakih 40 množilac raste (do x3), greška ga gasi.
+      const flow = ({ streak, multiplier, progress }) => setCombo(streak, { multiplier, progress })
 
       for (const item of events) {
         if (item.type === 'correct') {
           addScore(item.points)
-          setCombo(item.multiplier)
-          if (item.up) {
-            popup(`Combo x${item.multiplier}`)
-            sfx.play('perfect')
-          } else if (key === '\n') {
-            sfx.play('tick')
-          }
+          flow(item)
+          // Množilac javlja okvir igre (zvuk "multiplier"); ovde je samo zvuk tastature.
+          if (item.up) announce(`Flow x${item.multiplier}`, `${item.streak} znakova bez greške`)
+          sfx.play(key === '\n' ? 'enter' : 'type')
           setStatus((current) => (current?.tone === 'error' ? null : current))
         } else if (item.type === 'error') {
-          setCombo(item.multiplier)
-          sfx.play('miss')
+          flow(item)
+          if (item.lost >= FLOW_LOST) popup(`Flow prekinut · ${item.lost}`, 'danger')
+          sfx.play('error')
           setFlash((count) => count + 1)
           setStatus({ id: statusId++, tone: 'error', text: errorText(item.expected, item.got) })
         } else if (item.type === 'ready') {
-          sfx.play('score')
+          sfx.play('ready')
           setStatus({ id: statusId++, tone: 'ready', text: `Upit je otkucan, izvrši ga sa ${EXECUTE_LABEL}` })
         } else if (item.type === 'executed') {
           const { entry, clean, points } = item
-          addScore(points, clean ? `+${points} bez grešaka` : `+${points} ${entry.concept}`)
-          sfx.play('win')
+          addScore(points, `✓ ${entry.concept} +${points}`, {
+            sub: clean ? `bez grešaka +${points - QUERY_BONUS}` : `grešaka: ${entry.errors}`,
+          })
+          sfx.play('execute')
           setLog((current) => [...current, { ...entry, n: current.length, time: clock() }].slice(-LOG_VISIBLE))
           setStatus({ id: statusId++, tone: 'ok', text: `${entry.result} in ${entry.ms} ms` })
           nextTimer = setTimeout(advance, NEXT_QUERY_DELAY)

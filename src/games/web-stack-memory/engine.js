@@ -22,8 +22,10 @@ const ROUNDS = [
 /** Množilac za combo: +0.5 na svaka 3 para zaredom bez greške, najviše x3. */
 export const comboMultiplier = (combo) => Math.min(3, 1 + Math.floor(combo / 3) * 0.5)
 export const roundBonus = (round) => 150 + 50 * round
+/** Dodatak za rundu očišćenu bez ijednog promašaja. */
+export const FLAWLESS_BONUS = 200
 /** Trajanje "indeksiranja" na početku runde, u ms. */
-export const peekDuration = (pairs) => 1400 + pairs * 100
+export const peekDuration = (pairs) => 2000 + pairs * 200
 
 function shuffle(items) {
   const result = [...items]
@@ -47,7 +49,8 @@ export function createEngine() {
   let charges = FIND_USAGES_CHARGES
   let hint = null // id kartice koju je istakao Find Usages
   let hintedTech = null
-  const stats = { pairs: 0, misses: 0, rounds: 0, findUsages: 0 }
+  let roundMisses = 0
+  const stats = { pairs: 0, misses: 0, rounds: 0, findUsages: 0, flawless: 0 }
   const learned = new Map() // techId -> { name, file, code }
 
   function newRound() {
@@ -66,6 +69,7 @@ export function createEngine() {
     open = []
     hint = null
     hintedTech = null
+    roundMisses = 0
     phase = 'idle'
   }
 
@@ -109,6 +113,7 @@ export function createEngine() {
         phase = 'wrong'
         combo = 0
         stats.misses++
+        roundMisses++
         return [{ type: 'mismatch', cards: [a, b] }]
       }
 
@@ -126,7 +131,9 @@ export function createEngine() {
       if (cards.every((candidate) => candidate.state === 'matched')) {
         phase = 'cleared'
         stats.rounds++
-        events.push({ type: 'cleared', round, bonus: roundBonus(round) })
+        const flawless = roundMisses === 0
+        if (flawless) stats.flawless++
+        events.push({ type: 'cleared', round, flawless, bonus: roundBonus(round) + (flawless ? FLAWLESS_BONUS : 0) })
       }
       return events
     },

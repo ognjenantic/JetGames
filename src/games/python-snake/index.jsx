@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { CONFLICT_PENALTY, createEngine } from './engine.js'
+import { CONFLICT_PENALTY, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
+
+const LENGTH_MILESTONE = 10 // svakih 10 polja dužine ide oznaka rasta
 
 const KEY_DIRS = {
   ArrowUp: 'up',
@@ -36,6 +38,7 @@ export default function PythonSnake({ session }) {
     let last = performance.now()
     let deathTimer
     let logId = 0
+    let lengthMilestone = LENGTH_MILESTONE - 1 // poslednja javljena dužina (početna se ne javlja)
 
     const running = () => session.getState().status === 'running'
 
@@ -46,13 +49,28 @@ export default function PythonSnake({ session }) {
 
     function apply(events) {
       if (events.length === 0) return
-      const { addScore, setCombo, popup, setSummary } = session.getState()
+      const { addScore, setCombo, popup, announce, setSummary } = session.getState()
+      // Combo su paketi instalirani zaredom bez konflikta: +0.5 na svakih 5, do x3.
+      const meter = (combo) => {
+        const multiplier = comboMultiplier(combo)
+        return { multiplier, progress: multiplier >= 3 ? 1 : (combo % 5) / 5 }
+      }
       for (const event of events) {
         if (event.type === 'eat') {
           const { pkg } = event.item
-          addScore(event.points, `+${event.points} ${pkg.id}`)
-          setCombo(event.combo)
-          sfx.play(event.combo > 0 && event.combo % 5 === 0 ? 'perfect' : 'score')
+          addScore(event.points, `+${event.points}`, { at: renderer.clientPoint(event.item), sub: `${pkg.id}==${pkg.version}` })
+          setCombo(event.combo, meter(event.combo))
+          if (comboMultiplier(event.combo) > comboMultiplier(event.combo - 1)) {
+            announce(`x${comboMultiplier(event.combo)}`, `${event.combo} paketa bez konflikta`)
+          }
+          // Svakih 10 polja dužine: zmija je "porasla" i to se javlja.
+          const milestone = Math.floor(engine.summary().length / LENGTH_MILESTONE) * LENGTH_MILESTONE
+          if (milestone > lengthMilestone) {
+            lengthMilestone = milestone
+            popup(`len(python) == ${milestone}`, 'accent', { points: 100 })
+            sfx.play('grow')
+          }
+          sfx.play('eat', { step: event.combo })
           renderer.burst(event.item, pkg.color)
           const at = logId++
           setLog({ id: at, ok: true, text: `pip install ${pkg.id}==${pkg.version}` })
@@ -67,9 +85,12 @@ export default function PythonSnake({ session }) {
           })
         } else if (event.type === 'conflict') {
           const { pkg } = event.item
-          addScore(-CONFLICT_PENALTY, `Konflikt −${CONFLICT_PENALTY}`)
-          setCombo(0)
-          sfx.play('miss')
+          addScore(-CONFLICT_PENALTY, `Konflikt −${CONFLICT_PENALTY}`, {
+            at: renderer.clientPoint(event.item),
+            sub: `${pkg.id}${pkg.conflict}`,
+          })
+          setCombo(0, meter(0))
+          sfx.play('conflict')
           renderer.burst(event.item, null, 10)
           renderer.shake(10)
           setLog({
@@ -78,8 +99,8 @@ export default function PythonSnake({ session }) {
             text: `ResolutionImpossible: ${pkg.id}${pkg.conflict} ≠ ${pkg.id}==${pkg.version}`,
           })
         } else if (event.type === 'die') {
-          setCombo(0)
-          sfx.play('miss')
+          setCombo(0, meter(0))
+          sfx.play('crash')
           renderer.shake(16)
           popup(DEATH_TEXT[event.cause], 'danger')
           setLog({ id: logId++, ok: false, text: `Traceback: ${DEATH_TEXT[event.cause]}` })

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { createEngine, peekDuration } from './engine.js'
+import { FLAWLESS_BONUS, comboMultiplier, createEngine, peekDuration } from './engine.js'
 import { SYNTAX } from './stack.js'
 
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')
 const FIND_USAGES_KEYS = IS_MAC ? ['⌥', 'F7'] : ['Alt', 'F7']
-const WRONG_VISIBLE = 800 // ms koliko pogrešan par ostaje otvoren
+const WRONG_VISIBLE = 1500 // ms koliko pogrešan par ostaje otvoren
 const HINT_VISIBLE = 1600 // ms koliko traje isticanje posle Find Usages
 const NEXT_ROUND_DELAY = 750
 const PEEK_DELAY = 350 // ms između nove table i "indeksiranja", da se vidi okretanje
@@ -38,9 +38,13 @@ export default function WebStackMemory({ session, product }) {
     function peek() {
       engine.startPeek()
       render()
+      // "Indexing…": kartice se okreću u nizu, pa se isto tako zatvaraju.
+      const cards = Math.min(10, engine.snapshot().pairsTotal)
+      sfx.play('deal', { cards })
       later(() => {
         engine.endPeek()
         render()
+        if (running()) sfx.play('deal', { cards })
       }, peekDuration(engine.snapshot().pairsTotal))
     }
 
@@ -54,28 +58,45 @@ export default function WebStackMemory({ session, product }) {
       if (!running()) return
       const events = engine.click(id)
       if (events.length === 0) return
-      const { addScore, setCombo, setSummary } = session.getState()
+      const { addScore, setCombo, popup, announce, setSummary } = session.getState()
+      // Oznaka iskače nad upravo otvorenom karticom.
+      const rect = document.querySelector(`[data-card-id="${id}"]`)?.getBoundingClientRect()
+      const at = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null
+      const meter = (combo) => {
+        const multiplier = comboMultiplier(combo)
+        return { multiplier, progress: multiplier >= 3 ? 1 : (combo % 3) / 3 }
+      }
       for (const event of events) {
         if (event.type === 'open') {
-          sfx.play('tick')
+          sfx.play('flip')
         } else if (event.type === 'match') {
-          const label = event.assisted ? `+${event.points} ${event.tech.name} (Find Usages)` : `+${event.points} ${event.tech.name}`
-          addScore(event.points, label)
-          setCombo(event.combo)
-          sfx.play(event.combo % 3 === 0 ? 'perfect' : 'score')
+          addScore(event.points, `+${event.points}`, {
+            at,
+            sub: event.assisted ? `${event.tech.name} · Find Usages ½` : event.tech.name,
+          })
+          setCombo(event.combo, meter(event.combo))
+          if (comboMultiplier(event.combo) > comboMultiplier(event.combo - 1)) {
+            popup(`x${comboMultiplier(event.combo)}`, 'accent', { points: 100, sub: `${event.combo} para zaredom` })
+          }
+          sfx.play('match', { step: event.combo })
           setLast({ id: lastId++, ok: true, tech: event.tech })
         } else if (event.type === 'mismatch') {
-          setCombo(0)
-          sfx.play('miss')
+          setCombo(0, meter(0))
+          sfx.play('mismatch')
           const [a, b] = event.cards
           setLast({ id: lastId++, ok: false, text: `${label(a)} ≠ ${label(b)}` })
           later(() => {
             engine.closeWrong()
             render()
+            if (running()) sfx.play('flip')
           }, WRONG_VISIBLE)
         } else if (event.type === 'cleared') {
-          addScore(event.bonus, `Runda ${event.round} +${event.bonus}`)
-          sfx.play('win')
+          addScore(event.bonus)
+          announce(
+            event.flawless ? 'Bez greške' : `Runda ${event.round} očišćena`,
+            event.flawless ? `Runda ${event.round} · +${event.bonus} (+${FLAWLESS_BONUS})` : `+${event.bonus}`,
+          )
+          sfx.play('complete')
           later(() => {
             if (running()) startRound()
           }, NEXT_ROUND_DELAY)
@@ -89,10 +110,11 @@ export default function WebStackMemory({ session, product }) {
       if (!running()) return
       const result = engine.findUsages()
       const { popup, setSummary } = session.getState()
+      if (result.type === 'no-charges' || result.type === 'need-open') sfx.play('error')
       if (result.type === 'no-charges') popup('Find Usages je potrošen', 'danger')
       else if (result.type === 'need-open') popup('Prvo otvori jednu karticu', 'danger')
       else {
-        sfx.play('perfect')
+        sfx.play('usages')
         setSummary(engine.summary())
         later(() => {
           engine.clearHint()
@@ -183,6 +205,7 @@ function Card({ card, product, peek, hinted, disabled, onPress }) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.detail === 0 && onPress()}
       disabled={!clickable}
+      data-card-id={card.id}
       style={{ containerType: 'size' }}
       aria-label={faceUp ? label(card) : 'Zatvorena kartica'}
       className={`group relative min-h-0 perspective-distant ${clickable ? 'cursor-pointer' : 'cursor-default'}`}

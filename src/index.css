@@ -61,11 +61,11 @@
   @keyframes screen-in {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: scale(0.96);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
   }
 
@@ -204,25 +204,420 @@
   color: transparent;
 }
 
-/* Pozadina aplikacije: mekani sjaj u boji proizvoda + fina mreža. */
-.app-bg {
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(ellipse 70% 55% at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 85% 110%, color-mix(in srgb, var(--accent-to) 14%, transparent), transparent 70%),
-    var(--color-ink);
-}
-.app-bg::before {
-  content: '';
+/*
+ * Arkadni skor (game-shell): iskakuće oznake razbacane po tabli, glavni broj u
+ * zaglavlju i combo značka. Promenljive (--popup-*) postavlja ScorePopups.
+ */
+.score-popup {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 30%, transparent 100%);
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: calc(clamp(1.25rem, 2.6vw, 2.25rem) * var(--popup-size, 1));
+  letter-spacing: -0.02em;
+  animation: score-popup 1.15s var(--ease-out-soft) both;
+}
+.score-popup-accent {
+  background-image: linear-gradient(135deg, #fff 0%, var(--accent-from) 35%, var(--accent-via) 70%, var(--accent-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.score-popup-danger {
+  color: var(--color-danger);
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--color-danger) 70%, transparent));
+  animation-name: score-popup-danger;
+}
+@keyframes score-popup {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--popup-rotate) * 3)) scale(0.2);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--popup-rotate)) scale(1.4);
+  }
+  28% {
+    transform: translate(-50%, -50%) rotate(var(--popup-rotate)) scale(0.92);
+  }
+  38%,
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--popup-rotate)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--popup-drift)), calc(-50% - 48px)) rotate(var(--popup-rotate)) scale(0.85);
+  }
+}
+@keyframes score-popup-danger {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.8);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  18% {
+    transform: translate(calc(-50% - 8px), -50%) rotate(-4deg);
+  }
+  24% {
+    transform: translate(calc(-50% + 7px), -50%) rotate(3deg);
+  }
+  30% {
+    transform: translate(calc(-50% - 4px), -50%) rotate(-1deg);
+  }
+  36%,
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--popup-rotate));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 28px)) rotate(var(--popup-rotate)) scale(0.9);
+  }
+}
+
+/* Iskre oko velikih nagrada (+100 i više). */
+.popup-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: popup-spark 0.6s var(--ease-out-soft) both;
+}
+@keyframes popup-spark {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(0.2) rotate(180deg);
+  }
+}
+
+.score-main {
+  display: inline-block;
+  min-width: 4ch;
+  text-align: center;
+  background-image: linear-gradient(180deg, #fff 10%, var(--accent-from) 55%, var(--accent-via));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+.score-main-punch {
+  animation: score-punch 0.32s var(--ease-overshoot);
+}
+.score-main-hit {
+  animation: score-hit 0.4s var(--ease-out-soft);
+  background-image: linear-gradient(180deg, #fff 0%, var(--color-danger) 45%);
+}
+@keyframes score-punch {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+    filter: drop-shadow(0 0 22px var(--accent));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes score-hit {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px) rotate(-3deg);
+  }
+  45% {
+    transform: translateX(6px) rotate(2deg);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
+/*
+ * Ekran sa rezultatom: novi lični rekord. Prstenovi se šire iz skora, a iskre
+ * (--spark-x, --spark-y) odleću u boji gradijenta proizvoda.
+ */
+.record-ring {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 14rem;
+  height: 14rem;
+  border-radius: 9999px;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: record-ring 1.2s var(--ease-out-soft) both;
+}
+.record-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: record-spark 1.1s var(--ease-out-soft) both;
+}
+.record-badge {
+  background-image: linear-gradient(110deg, var(--accent-from), var(--accent-via), var(--accent-to), var(--accent-from));
+  background-size: 300% 100%;
+  animation:
+    combo-pop 0.45s var(--ease-overshoot) both,
+    record-shimmer 3s linear 0.45s infinite;
+}
+.score-record {
+  animation: score-punch 0.5s var(--ease-overshoot);
+}
+@keyframes record-ring {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+@keyframes record-spark {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(0.3) rotate(220deg);
+  }
+}
+@keyframes record-shimmer {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+/* Combo značka: što je combo veći, to jače sija (--combo-heat 0..1). */
+.combo-badge {
+  background-image: linear-gradient(135deg, #fff, var(--accent-from) 40%, var(--accent-via));
+  box-shadow: 0 0 calc(8px + 22px * var(--combo-heat, 0)) color-mix(in srgb, var(--accent) 80%, transparent);
+  animation: combo-pop 0.35s var(--ease-overshoot);
+}
+@keyframes combo-pop {
+  0% {
+    transform: scale(0.4) rotate(-12deg);
+  }
+  60% {
+    transform: scale(1.25) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.score-popup-sub {
+  display: block;
+  margin-top: 0.1em;
+  text-align: center;
+  font-size: 0.45em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+.combo-count {
+  display: inline-block;
+  animation: combo-pop 0.25s var(--ease-overshoot);
+}
+
+/*
+ * Stilovi oznaka po igri (variant iz `scoring.popup` u registry.js ili iz poziva popup-a).
+ */
+/* Shortcut Hero: ocene kao u ritam igrama, PERFECT je najveći i beo-zlatni. */
+.score-popup-grade-perfect {
+  font-size: calc(clamp(1.6rem, 3.4vw, 3rem) * var(--popup-size, 1));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 20%, #ffe58a 55%, var(--accent-from));
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85)) drop-shadow(0 0 18px #ffd34d);
+}
+.score-popup-grade-great {
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.score-popup-grade-good {
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  font-size: calc(clamp(1rem, 2vw, 1.6rem) * var(--popup-size, 1));
+}
+
+/* Garbage Collector: retro pikseli, bez nagiba, "stepenasto" kretanje. */
+.score-popup-pixel {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background-image: none;
+  color: #fff;
+  text-shadow:
+    2px 0 0 var(--accent-via),
+    -2px 0 0 var(--accent-from),
+    0 2px 0 #000;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 60%, transparent));
+  animation: score-popup-pixel 1.2s steps(12) both;
+}
+.score-popup-pixel.score-popup-danger {
+  color: var(--color-danger);
+  text-shadow: 2px 2px 0 #000;
+}
+@keyframes score-popup-pixel {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 40px)) scale(1);
+  }
+}
+
+/* Python Snake: oznaka iznad pojedenog paketa, mala i brza da ne sakrije zmiju. */
+.score-popup-pkg {
+  font-size: calc(clamp(1rem, 1.9vw, 1.6rem) * var(--popup-size, 1));
+  animation-duration: 0.95s;
+}
+
+/* Web Stack Memory: oznaka nad karticom. */
+.score-popup-card {
+  font-size: calc(clamp(1.1rem, 2.2vw, 2rem) * var(--popup-size, 1));
+}
+
+/* Query Racer: izlaz iz konzole, ravno i bez nagiba. */
+.score-popup-terminal {
+  --popup-rotate: 0deg;
+  font-weight: 700;
+  padding: 0.15em 0.5em;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background-color: color-mix(in srgb, var(--color-panel) 85%, transparent);
+  background-image: none;
+  color: var(--accent);
+  box-shadow: 0 0 24px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+  filter: none;
+}
+.score-popup-terminal.score-popup-danger {
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 60%, transparent);
+}
+
+/* Agent Chase: brojevi lanca iznad kursora, kao poeni za duhove. */
+.score-popup-chain {
+  font-size: calc(clamp(0.95rem, 1.7vw, 1.4rem) * var(--popup-size, 1));
+  animation-duration: 0.9s;
+}
+
+/* Velika najava na sredini table. */
+.announcement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.9rem 2.5rem;
+  border-block: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-ink) 82%, transparent) 15%,
+    color-mix(in srgb, var(--color-ink) 82%, transparent) 85%,
+    transparent
+  );
+  font-family: var(--font-mono);
+  animation: announcement 1.7s var(--ease-out-soft) both;
+}
+.announcement-title {
+  font-size: clamp(1.6rem, 4.2vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.announcement-sub {
+  font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+.announcement-danger {
+  border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+}
+.announcement-danger .announcement-title {
+  background-image: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-danger) 70%, transparent));
+}
+@keyframes announcement {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.2) scaleY(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scaleX(1.08) scaleY(1.05);
+  }
+  20%,
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-popup,
+  .score-popup-danger,
+  .score-popup-pixel {
+    animation: float-up 0.9s var(--ease-out-soft) both;
+    translate: -50% -50%;
+  }
+  .popup-spark {
+    display: none;
+  }
+  .score-main-punch,
+  .score-main-hit,
+  .combo-badge,
+  .combo-count {
+    animation: none;
+  }
+  .announcement {
+    animation: toast 1.7s var(--ease-out-soft) both;
+  }
 }
 
 html,
@@ -246,4 +641,996 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * ===== Neon IDE: arkadni sloj preko IDE izgleda =====
+ * Paneli, tipografija i kontrole ostaju po New UI Dark temi; preko njih ide neon ivica
+ * u gradijentu proizvoda, animirana pozadina (aurora + mreža "poda"), blag CRT
+ * i kratki bljeskovi/udarci na velikim momentima. Sve boje su iz --accent*.
+ */
+
+@property --neon-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/*
+ * Neon ivica: rotirajući conic-gradient maskiran na tanak prsten (element mora biti `relative`).
+ * --neon-heat (0..1) pojačava ivicu i sjaj, npr. sa combo-om.
+ */
+.neon-frame {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent),
+    0 0 calc(24px + 36px * var(--neon-heat, 0)) -8px color-mix(in srgb, var(--accent) calc(45% + 40% * var(--neon-heat, 0)), transparent),
+    0 25px 50px -12px rgb(0 0 0 / 0.5);
+}
+.neon-frame::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 20;
+  border-radius: inherit;
+  padding: calc(1.5px + 1px * var(--neon-heat, 0));
+  background: conic-gradient(
+    from var(--neon-angle),
+    var(--accent-from),
+    var(--accent-via),
+    var(--accent-to),
+    transparent 70%,
+    var(--accent-from)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: calc(0.55 + 0.45 * var(--neon-heat, 0));
+  pointer-events: none;
+  animation: neon-spin var(--neon-speed, 6s) linear infinite;
+}
+/* FEVER: ivica se vrti brzo i pulsira. */
+.neon-fever {
+  --neon-speed: 1.1s;
+  --neon-heat: 1;
+  animation: fever-pulse 0.55s ease-in-out infinite alternate;
+}
+@keyframes neon-spin {
+  to {
+    --neon-angle: 360deg;
+  }
+}
+@keyframes fever-pulse {
+  to {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+      0 0 70px -6px var(--accent),
+      0 25px 50px -12px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Pozadina kabineta: aurora mrlje u bojama proizvoda + mreža "poda" koja klizi ka gledaocu. */
+.arcade-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-ink);
+  transition: opacity 0.6s var(--ease-out-soft);
+}
+.arcade-backdrop::before {
+  /* Fina IDE mreža preko gornjeg dela. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, black 30%, transparent 100%);
+}
+.aurora {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 9999px;
+  opacity: 0.32;
+  animation: aurora-drift 24s ease-in-out infinite alternate;
+}
+.aurora-1 {
+  top: -38vmax;
+  left: -18vmax;
+  background: radial-gradient(circle, var(--accent-from), transparent 62%);
+}
+.aurora-2 {
+  top: -34vmax;
+  right: -22vmax;
+  background: radial-gradient(circle, var(--accent-via), transparent 62%);
+  animation-duration: 30s;
+  animation-delay: -9s;
+}
+.aurora-3 {
+  bottom: -46vmax;
+  left: 12vmax;
+  opacity: 0.22;
+  background: radial-gradient(circle, var(--accent-to), transparent 62%);
+  animation-duration: 36s;
+  animation-delay: -17s;
+}
+@keyframes aurora-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(6vmax, 4vmax) scale(1.12);
+  }
+  100% {
+    transform: translate(-5vmax, 7vmax) scale(0.95);
+  }
+}
+.arcade-floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  bottom: -2%;
+  height: 40%;
+  transform-origin: 50% 0;
+  transform: perspective(320px) rotateX(64deg);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 34%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 34%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, transparent 0%, black 45%);
+  animation: floor-scroll 1.8s linear infinite;
+}
+.arcade-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 38%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-from), var(--accent-via), var(--accent-to), transparent);
+  box-shadow: 0 0 18px 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  opacity: 0.6;
+}
+@keyframes floor-scroll {
+  to {
+    background-position: 0 64px;
+  }
+}
+/* U igri je pozadina prigušena i bez poda, da ne smeta tabli. */
+.arcade-backdrop[data-dim='true'] .arcade-floor,
+.arcade-backdrop[data-dim='true'] .arcade-horizon {
+  display: none;
+}
+.arcade-backdrop[data-dim='true'] .aurora {
+  opacity: 0.16;
+}
+
+/* CRT: fini scanline i vinjeta preko cele aplikacije, ne hvata klikove. */
+.crt {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 95% at 50% 50%, transparent 62%, rgb(0 0 0 / 0.42) 100%),
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px);
+}
+
+/* Bljesak preko ekrana ili table (prelaz, GO!, bubanj stao). */
+.screen-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgb(255 255 255 / 0.5),
+    color-mix(in srgb, var(--accent) 35%, transparent) 38%,
+    transparent 75%
+  );
+  animation: flash-out 0.55s var(--ease-out-soft) both;
+}
+.screen-flash-soft {
+  animation-name: flash-out-soft;
+}
+@keyframes flash-out-soft {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes flash-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Udarac table (greška): jačina preko --shake. */
+.fx-shake {
+  animation: board-shake 0.34s var(--ease-out-soft);
+}
+@keyframes board-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(calc(var(--shake, 6px) * -1), calc(var(--shake, 6px) * 0.4));
+  }
+  35% {
+    transform: translate(var(--shake, 6px), calc(var(--shake, 6px) * -0.5));
+  }
+  55% {
+    transform: translate(calc(var(--shake, 6px) * -0.6), calc(var(--shake, 6px) * 0.3));
+  }
+  75% {
+    transform: translate(calc(var(--shake, 6px) * 0.3), 0);
+  }
+}
+
+/* Sjaj ivice table u boji proizvoda (nagrada) ili crveno (greška). */
+.fx-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: inherit;
+  --fx-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px var(--fx-color),
+    inset 0 0 70px -10px var(--fx-color);
+  animation: flash-out 0.6s var(--ease-out-soft) both;
+}
+.fx-edge-danger {
+  --fx-color: var(--color-danger);
+}
+
+/* Poslednjih 10 s: crvena vinjeta koja pulsira po ivici table. */
+.danger-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 90px -20px color-mix(in srgb, var(--color-danger) 70%, transparent);
+  animation: danger-pulse 1s ease-in-out infinite;
+}
+@keyframes danger-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* FEVER značka na vrhu table. */
+.fever-badge {
+  background-image: linear-gradient(110deg, var(--accent-from), var(--accent-via), var(--accent-to), var(--accent-from));
+  background-size: 300% 100%;
+  box-shadow: 0 0 28px -2px var(--accent);
+  animation:
+    combo-pop 0.45s var(--ease-overshoot) both,
+    record-shimmer 1.4s linear infinite;
+}
+
+/* Arkadni natpisi: mono, verzal, razmaknuto, gradijent sa sjajem. */
+.arcade-text {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 65%, transparent));
+}
+.blink-arcade {
+  animation: blink-arcade 1.1s steps(1, end) infinite;
+}
+@keyframes blink-arcade {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* Naslov koji "uleti" sa hromatskim pomakom kao na CRT-u. */
+.glitch-in {
+  animation: glitch-in 0.7s var(--ease-out-soft) both;
+}
+@keyframes glitch-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px) skewX(-14deg);
+    clip-path: inset(40% 0 35% 0);
+    text-shadow:
+      -6px 0 var(--accent-from),
+      6px 0 var(--accent-to);
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(9px) skewX(6deg);
+    clip-path: inset(0 0 58% 0);
+  }
+  40% {
+    transform: translateX(-5px);
+    clip-path: inset(52% 0 0 0);
+  }
+  60% {
+    transform: translateX(2px);
+    clip-path: inset(0);
+    text-shadow:
+      -2px 0 var(--accent-from),
+      2px 0 var(--accent-to);
+  }
+  100% {
+    transform: none;
+    clip-path: inset(-20%);
+    text-shadow: none;
+  }
+}
+
+/* Odsjaj koji povremeno pređe preko glavnog dugmeta (dugme ima `relative overflow-hidden`). */
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: shine-sweep 3.2s var(--ease-out-soft) 0.6s infinite;
+}
+.btn-shine:disabled::after {
+  display: none;
+}
+@keyframes shine-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  35%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+/* Udarni talas (prsten koji se širi); boja i veličina preko --wave-color i --wave-size. */
+.shockwave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--wave-size, 12rem);
+  height: var(--wave-size, 12rem);
+  border-radius: 9999px;
+  border: 3px solid var(--wave-color, var(--accent));
+  box-shadow:
+    0 0 24px var(--wave-color, var(--accent)),
+    inset 0 0 24px var(--wave-color, var(--accent));
+  pointer-events: none;
+  animation: record-ring 0.8s var(--ease-out-soft) both;
+}
+
+/* Logo u meniju: sjaj u boji proizvoda koji diše. */
+.logo-glow {
+  animation: logo-glow 3.2s ease-in-out infinite;
+}
+@keyframes logo-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 35%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 26px color-mix(in srgb, var(--accent) 75%, transparent));
+  }
+}
+
+/* Slot kabinet: sijalice oko prozora bubnja jure u bojama proizvoda. */
+.bulb {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 9999px;
+  background: var(--bulb-color, var(--accent));
+  opacity: 0.25;
+  animation: bulb-chase var(--chase, 1.6s) linear infinite;
+}
+.bulbs-spinning .bulb {
+  --chase: 0.45s;
+}
+.bulbs-landed .bulb {
+  animation: bulb-flash 0.28s steps(1, end) 4;
+}
+@keyframes bulb-chase {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 10px 2px var(--bulb-color, var(--accent));
+  }
+  30%,
+  100% {
+    opacity: 0.2;
+    box-shadow: none;
+  }
+}
+@keyframes bulb-flash {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 12px 3px var(--bulb-color, var(--accent));
+  }
+  50% {
+    opacity: 0.15;
+    box-shadow: none;
+  }
+}
+
+/* Odbrojavanje: veliki broj u boji gradijenta (3 = from, 2 = via, 1 = to). */
+.countdown-num {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: clamp(6rem, 16vw, 11rem);
+  line-height: 1;
+  color: #fff;
+  text-shadow:
+    0 0 24px var(--num-color),
+    0 0 60px var(--num-color),
+    4px 0 0 color-mix(in srgb, var(--num-color) 70%, transparent),
+    -4px 0 0 color-mix(in srgb, var(--accent-to) 50%, transparent);
+  animation: countdown-zoom 0.9s var(--ease-overshoot) both;
+}
+@keyframes countdown-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(2.4);
+    filter: blur(6px);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(0.9);
+    filter: blur(0);
+  }
+  36%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Kraj partije: TIME UP! / CLEAR! / GAME OVER preko table. */
+.end-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  animation: end-splash 0.6s var(--ease-overshoot) both;
+}
+.end-splash-title {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 8vw, 6rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 55%, var(--accent-via));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 0 28px var(--accent));
+}
+.end-splash-danger .end-splash-title {
+  background-image: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
+  filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 0 28px var(--color-danger));
+}
+@keyframes end-splash {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-6deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Tajmer traka: svetleća "glava" na kraju i crveno treperenje poslednjih 10 s. */
+.timer-head {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff 15%, var(--accent) 45%, transparent 70%);
+  filter: blur(0.5px);
+}
+.timer-urgent {
+  background-image: linear-gradient(90deg, var(--color-danger), #ff9aa4);
+  animation: danger-pulse 0.5s ease-in-out infinite;
+}
+.timer-urgent + .timer-head,
+.timer-head-urgent {
+  background: radial-gradient(circle, #fff 15%, var(--color-danger) 45%, transparent 70%);
+}
+
+/* Leaderboard: redovi ulaze jedan za drugim. */
+.row-in {
+  animation: row-in 0.42s var(--ease-out-soft) both;
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.leader-first {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent) 6%, transparent),
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--accent) 6%, transparent)
+  );
+  background-size: 300% 100%;
+  animation:
+    row-in 0.42s var(--ease-out-soft) both,
+    record-shimmer 4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neon-frame::after,
+  .neon-fever,
+  .aurora,
+  .arcade-floor,
+  .bulb,
+  .blink-arcade,
+  .btn-shine::after,
+  .logo-glow,
+  .danger-vignette,
+  .timer-urgent,
+  .leader-first,
+  .fever-badge {
+    animation: none !important;
+  }
+  .screen-flash,
+  .fx-edge,
+  .shockwave {
+    display: none;
+  }
+}
+
+/*
+ * ===== Slot aparat sa tri bubnja (features/slot/SlotMachine.jsx) =====
+ * Kabinet sa sijalicama i marquee-om, tri prozora bubnja (senka cilindra + staklo),
+ * linija dobitka, ručica, LED displej i novčići. Boje su iz --accent* i neutralnih tokena.
+ */
+.slot-cabinet {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-raised), var(--color-panel) 35%, var(--color-ink));
+}
+
+/* Paljenje: kabinet "iskoči", sijalice se pale redom, natpis zatreperi. */
+.slot-boot {
+  animation: slot-boot 0.9s var(--ease-overshoot) both;
+}
+.slot-boot .bulb {
+  opacity: 0;
+  animation: slot-bulb-on 0.2s steps(1, end) calc(var(--i) * 12ms) both;
+}
+.slot-flicker {
+  animation: slot-flicker 0.9s steps(1, end) both;
+}
+@keyframes slot-boot {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(14px);
+    filter: brightness(0.3) saturate(0);
+  }
+  60% {
+    opacity: 1;
+    filter: brightness(1.25) saturate(1.2);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes slot-bulb-on {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 10px 2px var(--bulb-color, var(--accent));
+  }
+}
+@keyframes slot-flicker {
+  0%,
+  12%,
+  30% {
+    opacity: 0;
+  }
+  8%,
+  20%,
+  40% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Sijalice: brzo jure u boji uparenog proizvoda (anticipation), trepću sve na dobitku. */
+.slot-bulbs-hot .bulb {
+  --chase: 0.2s;
+}
+.slot-bulbs-win .bulb {
+  animation: bulb-flash 0.22s steps(1, end) infinite;
+}
+
+/* Prozor bubnja: tamni cilindar, senka gore i dole, stakleni odsjaj. */
+.slot-window {
+  background: linear-gradient(180deg, var(--color-ink), var(--color-panel) 50%, var(--color-ink));
+  box-shadow:
+    inset 0 0 0 1px var(--color-line-strong),
+    inset 0 0 24px rgb(0 0 0 / 0.55);
+}
+.slot-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.06) 46%, transparent 54%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.78) 0%, transparent 30%, transparent 70%, rgb(0 0 0 / 0.78) 100%);
+}
+
+/* Linija dobitka: strelice levo i desno, a na dobitku svetla traka preko sva tri bubnja. */
+.slot-payline-marker {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-block: 8px solid transparent;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+.slot-payline-marker-left {
+  left: -18px;
+  border-left: 11px solid var(--accent);
+}
+.slot-payline-marker-right {
+  right: -18px;
+  border-right: 11px solid var(--accent);
+}
+.slot-payline {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  right: -12px;
+  z-index: 20;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--accent-from), var(--accent-via), var(--accent-to));
+  box-shadow:
+    0 0 12px var(--accent),
+    0 0 28px color-mix(in srgb, var(--accent) 60%, transparent);
+  transform-origin: left center;
+  animation:
+    slot-payline 0.45s var(--ease-out-soft) both,
+    slot-payline-glow 0.5s ease-in-out 0.45s infinite alternate;
+}
+@keyframes slot-payline {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes slot-payline-glow {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* Ikone na liniji: uparene pulsiraju tokom napetosti, dobitne poskoče i sijaju. */
+.slot-icon-pulse {
+  animation: slot-icon-pulse 0.42s ease-in-out infinite alternate;
+}
+.slot-icon-win {
+  animation:
+    slot-icon-win 0.6s var(--ease-overshoot) both,
+    slot-icon-pulse 0.4s ease-in-out 0.6s infinite alternate;
+}
+@keyframes slot-icon-pulse {
+  from {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  to {
+    transform: scale(1.08);
+    filter: brightness(1.25) drop-shadow(0 0 10px var(--accent));
+  }
+}
+@keyframes slot-icon-win {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: translateY(-8px) scale(1.25);
+    filter: brightness(1.4) drop-shadow(0 0 16px var(--accent));
+  }
+  100% {
+    transform: scale(1.08);
+    filter: brightness(1.25) drop-shadow(0 0 10px var(--accent));
+  }
+}
+
+/* Napetost: aparat blago vibrira, ostatak ekrana se zatamni. */
+.slot-tension {
+  animation: slot-tension 0.11s linear infinite;
+}
+@keyframes slot-tension {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(0.8px, -0.6px);
+  }
+  50% {
+    transform: translate(-0.7px, 0.5px);
+  }
+  75% {
+    transform: translate(0.5px, 0.7px);
+  }
+}
+.slot-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 70% at 50% 55%, transparent 35%, rgb(0 0 0 / 0.72) 100%);
+  animation: slot-fade-in 0.35s var(--ease-out-soft) both;
+}
+@keyframes slot-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* LED displej. */
+.slot-led {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.slot-led-text {
+  animation: combo-pop 0.3s var(--ease-overshoot);
+}
+.slot-led-text.blink-arcade {
+  animation:
+    combo-pop 0.3s var(--ease-overshoot),
+    blink-arcade 0.6s steps(1, end) infinite;
+}
+
+/* Ručica: ploča, osovina i krak sa kuglom; pri povlačenju se krak "prevrne" nadole i vrati sa oprugom. */
+.slot-lever {
+  width: 40px;
+  height: 160px;
+}
+.slot-lever-plate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 64px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--color-ink), var(--color-raised), var(--color-ink));
+  transform: translate(-50%, -50%);
+}
+.slot-lever-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-control);
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, var(--color-fg-muted), var(--color-raised) 70%);
+  transform: translate(-50%, -50%);
+}
+.slot-lever-arm {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  width: 6px;
+  height: 62px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--color-control), var(--color-fg-muted), var(--color-control));
+  transform-origin: bottom center;
+}
+.slot-lever-ball {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  border-radius: 9999px;
+  box-shadow:
+    inset -4px -5px 8px rgb(0 0 0 / 0.35),
+    inset 3px 3px 6px rgb(255 255 255 / 0.25),
+    0 0 18px -2px var(--accent);
+  transition: filter 0.15s;
+}
+.slot-lever:not(:disabled):hover .slot-lever-ball {
+  filter: brightness(1.2);
+}
+.slot-lever:disabled .slot-lever-ball {
+  box-shadow:
+    inset -4px -5px 8px rgb(0 0 0 / 0.35),
+    inset 3px 3px 6px rgb(255 255 255 / 0.25);
+}
+.slot-lever-pull {
+  animation: slot-lever-pull 0.75s var(--ease-out-soft) both;
+}
+@keyframes slot-lever-pull {
+  0% {
+    transform: scaleY(1);
+  }
+  28%,
+  50% {
+    transform: scaleY(-0.92);
+  }
+  80% {
+    transform: scaleY(1.07);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+/* Novčići: vrcnu iz linije dobitka u luku i padnu, uz okretanje. */
+.slot-coin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--coin) 40%, #fff), var(--coin) 55%, color-mix(in srgb, var(--coin) 60%, #000));
+  box-shadow: 0 0 8px var(--coin);
+  opacity: 0;
+  animation: slot-coin 1.5s cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+@keyframes slot-coin {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x) * 0.55), calc(-50% + var(--peak))) rotate(calc(var(--spin) * 0.4)) scaleX(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--fall))) rotate(var(--spin)) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot-boot,
+  .slot-boot .bulb,
+  .slot-flicker,
+  .slot-tension,
+  .slot-icon-pulse,
+  .slot-icon-win,
+  .slot-lever-pull,
+  .slot-payline {
+    animation: none !important;
+  }
+  .slot-boot .bulb {
+    opacity: 0.25;
+  }
+  .slot-coin {
+    display: none;
+  }
+}
+
+/*
+ * Lagani režim (`gfx-lite` na korenu aplikacije, prekidač „Efekti“ dole desno):
+ * za slabije računare. Pozadina je mirna kao ranije (sjaj u boji proizvoda + fina mreža),
+ * nema CRT-a, aurore ni poda; neon ivice su statičan sjaj umesto ivice koja kruži;
+ * bez beskonačnih animacija, bljeskova, iskri i zamućenja pozadine. Igre se ne menjaju.
+ */
+.gfx-lite .aurora,
+.gfx-lite .arcade-floor,
+.gfx-lite .arcade-horizon,
+.gfx-lite .crt,
+.gfx-lite .screen-flash,
+.gfx-lite .shockwave,
+.gfx-lite .record-spark,
+.gfx-lite .neon-frame::after,
+.gfx-lite .btn-shine::after {
+  display: none;
+}
+.gfx-lite .arcade-backdrop {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 110%, color-mix(in srgb, var(--accent-to) 14%, transparent), transparent 70%),
+    var(--color-ink);
+}
+.gfx-lite .arcade-backdrop[data-dim='true'] {
+  background: var(--color-ink);
+}
+.gfx-lite .neon-frame {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) calc(25% + 35% * var(--neon-heat, 0)), transparent),
+    0 0 calc(20px + 16px * var(--neon-heat, 0)) -6px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 25px 50px -12px rgb(0 0 0 / 0.5);
+}
+.gfx-lite .neon-fever,
+.gfx-lite .logo-glow,
+.gfx-lite .danger-vignette,
+.gfx-lite .timer-urgent,
+.gfx-lite .leader-first,
+.gfx-lite .glitch-in {
+  animation: none;
+}
+.gfx-lite .logo-glow {
+  filter: none;
+}
+.gfx-lite .danger-vignette {
+  opacity: 0.6;
+}
+.gfx-lite .fever-badge {
+  animation: combo-pop 0.45s var(--ease-overshoot) both;
+}
+.gfx-lite .bulb {
+  animation: none;
+  opacity: 0.5;
+}
+.gfx-lite .bulbs-landed .bulb {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--bulb-color, var(--accent));
+}
+.gfx-lite .countdown-num {
+  animation: pop-in 0.35s var(--ease-overshoot) both;
+  text-shadow: 0 0 24px var(--num-color);
+}
+.gfx-lite .end-splash-title,
+.gfx-lite .arcade-text {
+  filter: none;
+}
+/* Zamućenje pozadine (odbrojavanje, pauza, kraj) je skupo na slabijim grafičkim. */
+.gfx-lite .backdrop-blur-sm,
+.gfx-lite [class*='backdrop-blur'] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

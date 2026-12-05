@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { HIT_PENALTY, START_LIVES, createEngine } from './engine.js'
+import { EVENTS, HIT_PENALTY, POWERS, POWER_TIME, START_LIVES, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
 
 const KEYS = {
@@ -20,13 +20,15 @@ const HEAP_MB = 512
  * Garbage Collector (IntelliJ IDEA): Space Invaders na heap-u. Formacija
  * objekata (memorijski čipovi, šolje Java kafe, RAM moduli koji cure) maršira ka dnu, a kolektor ih
  * čisti hicima. Izuzeci padaju odozgo, bunkeri su blokovi memorije, a
- * System.gc() tanjir daje Parallel GC (dupli hitac). Ako formacija stigne do
- * crvene linije, heap je pun: OutOfMemoryError.
+ * System.gc() tanjir daje Parallel GC (dupli hitac). Iz objekata ispadaju
+ * power-upi (kapsule), a na ~10 s se desi nasumičan događaj (ronioci, oluja
+ * izuzetaka, zlatni objekti...). Ako formacija stigne do crvene linije, heap
+ * je pun: OutOfMemoryError.
  */
 export default function GarbageCollector({ session, product }) {
   const boxRef = useRef(null)
   const canvasRef = useRef(null)
-  const [hud, setHud] = useState({ lives: START_LIVES, wave: 1, heap: 1, power: false })
+  const [hud, setHud] = useState({ lives: START_LIVES, wave: 1, heap: 1, shield: false, powers: [] })
 
   useEffect(() => {
     const engine = createEngine()
@@ -46,7 +48,14 @@ export default function GarbageCollector({ session, product }) {
 
     function apply(events) {
       if (events.length === 0) return
-      const { addScore, setCombo, popup, setSummary } = session.getState()
+      const { addScore, setCombo, popup, announce, setSummary } = session.getState()
+      const at = (x, y) => renderer.clientPoint(x, y)
+      // Chain: +0.5 na svakih 5 pogodaka zaredom (do x3), promašaj ga prekida.
+      const chain = (combo) => {
+        const multiplier = comboMultiplier(combo)
+        setCombo(combo, { multiplier, progress: multiplier >= 3 ? 1 : (combo % 5) / 5 })
+        if (combo > 0 && multiplier > comboMultiplier(combo - 1)) popup(`Chain x${multiplier}`, 'accent', { points: 100 })
+      }
       let changed = false
       for (const event of events) {
         switch (event.type) {
@@ -54,65 +63,111 @@ export default function GarbageCollector({ session, product }) {
             sfx.play('shoot')
             break
           case 'march':
-            sfx.play(`march${event.step}`)
+            sfx.play('march', { step: event.step })
             break
           case 'kill':
-            addScore(event.points)
-            setCombo(event.combo)
+            addScore(event.points, event.gold ? `HotSpot +${event.points}` : undefined, { at: at(event.x, event.y - 30) })
+            chain(event.combo)
             renderer.kill(event.x, event.y, event.kind)
-            renderer.floatText(event.x, event.y, `+${event.points}`, renderer.kindColor(event.kind))
-            sfx.play(event.combo > 0 && event.combo % 5 === 0 ? 'perfect' : 'explode')
+            if (event.gold) renderer.explode(event.x, event.y, renderer.goldColor(), { count: 20, power: 1.2 })
+            renderer.floatText(
+              event.x,
+              event.y,
+              `+${event.points}`,
+              event.gold ? renderer.goldColor() : renderer.kindColor(event.kind),
+              event.gold || event.dive ? 19 : 15,
+            )
+            // Novi Chain množilac javlja okvir igre; HotSpot ima i ton u tonalitetu muzike.
+            sfx.play('explode', { big: event.gold })
+            if (event.gold) sfx.play('perfect', { step: event.combo })
             changed = true
+            break
+          case 'crash':
+            renderer.kill(event.x, event.y, event.kind)
+            break
+          case 'drop':
+            sfx.play('pickup')
+            break
+          case 'power': {
+            const color = renderer.powerColor(event.kind)
+            if (event.kind !== 'fullgc') popup(POWERS[event.kind].label)
+            renderer.explode(event.x, event.y - 10, color, { count: 16, power: 0.8 })
+            renderer.floatText(event.x, event.y - 40, POWERS[event.kind].label, color, 16)
+            sfx.play('powerup')
+            changed = true
+            break
+          }
+          case 'power-end':
+            if (event.kind in POWER_TIME) sfx.play('powerdown')
+            break
+          case 'shield-break':
+            popup('SoftReference očišćen')
+            renderer.explode(event.x, event.y, renderer.powerColor('shield'), { count: 24, power: 1.2 })
+            renderer.shake(8)
+            sfx.play('shield')
+            break
+          case 'fullgc':
+            addScore(event.points, `Full GC +${event.points}`)
+            renderer.shockwave(480, 540)
+            renderer.shake(14)
+            for (const kill of event.kills) renderer.kill(kill.x, kill.y, kill.kind)
+            sfx.play('fullgc')
+            changed = true
+            break
+          case 'event':
+            renderer.banner(EVENTS[event.id].title, EVENTS[event.id].sub, renderer.eventColor(event.id))
+            sfx.play('alarm')
             break
           case 'damage':
             renderer.dust(event.x, event.y, renderer.kindColor(event.kind))
-            sfx.play('tick')
+            sfx.play('crumble')
             break
           case 'catch':
             addScore(event.points)
             renderer.explode(event.x, event.y, '#ffffff', { count: 10, power: 0.6 })
             renderer.floatText(event.x, event.y, 'catch', undefined, 13)
-            sfx.play('perfect')
+            sfx.play('catch')
             changed = true
             break
           case 'erode':
             renderer.dust(event.x, event.y, renderer.bunkerColor(), event.up)
+            sfx.play('crumble')
             break
           case 'miss':
-            setCombo(0)
+            chain(0)
             break
           case 'ufo-spawn':
-            sfx.play('countdown')
+            sfx.play('ufo')
             break
           case 'ufo':
-            addScore(event.points, `System.gc() +${event.points}`)
-            popup('Parallel GC ×2')
+            addScore(event.points, `System.gc() +${event.points}`, { at: at(event.x, event.y + 50) })
             renderer.explode(event.x, event.y, ['#ffffff', renderer.kindColor('chip'), renderer.kindColor('dimm')], {
               count: 30,
               power: 1.3,
             })
             renderer.floatText(event.x, event.y + 26, `+${event.points}`, undefined, 18)
-            sfx.play('win')
+            sfx.play('bigkill')
             changed = true
             break
           case 'hit':
-            addScore(-HIT_PENALTY, `−${HIT_PENALTY}`)
-            setCombo(0)
+            addScore(-HIT_PENALTY, `−${HIT_PENALTY}`, { at: at(event.x, event.y - 40) })
+            chain(0)
             renderer.playerHit(event.x, event.y)
             renderer.shake(16)
-            sfx.play('miss')
+            sfx.play('hurt')
             changed = true
             break
           case 'die':
             popup(DEATH_TEXT[event.cause], 'danger')
             renderer.shake(20)
-            if (event.cause === 'oom') sfx.play('miss')
+            if (event.cause === 'oom') sfx.play('crash')
             deathTimer = setTimeout(() => session.getState().end('failed', engine.summary()), DEATH_DELAY)
             changed = true
             break
           case 'wave':
-            addScore(event.bonus, `Heap očišćen +${event.bonus}`)
-            sfx.play('win')
+            addScore(event.bonus)
+            announce(`Wave ${event.wave} očišćen`, `Heap je prazan · +${event.bonus}`)
+            sfx.play('complete')
             changed = true
             break
           default:
@@ -185,11 +240,20 @@ function StatusBar({ hud }) {
       <HeapMeter value={hud.heap} />
 
       <span className="flex shrink-0 items-center gap-3">
-        {hud.power && (
+        {hud.shield && (
           <span className="animate-pop-in rounded-md border border-accent/60 px-2 py-0.5 text-accent">
-            Parallel GC ×2
+            SoftReference
           </span>
         )}
+        {hud.powers.map((p) => (
+          <span
+            key={p.kind}
+            className="hidden animate-pop-in items-center gap-1.5 rounded-md border border-accent/60 px-2 py-0.5 text-accent sm:flex"
+          >
+            {POWERS[p.kind].label}
+            <span className="text-fg-muted">{p.left}s</span>
+          </span>
+        ))}
         <span>
           wave <span className="text-fg">{hud.wave}</span>
         </span>

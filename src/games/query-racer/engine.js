@@ -16,7 +16,7 @@ export const EXECUTE = 'execute'
 export const MAX_MULTIPLIER = 3
 const STREAK_STEP = 40 // tačnih znakova zaredom za sledeći množilac
 const CHAR_POINTS = 2
-const QUERY_BONUS = 100
+export const QUERY_BONUS = 100
 const CLEAN_BONUS = 50 // upit bez ijedne greške
 
 function shuffle(list) {
@@ -43,12 +43,19 @@ export function createEngine() {
 
   const query = () => order[index]
   const multiplier = () => Math.min(MAX_MULTIPLIER, 1 + Math.floor(streak / STREAK_STEP))
+  // Flow metar: koliko je niza do sledećeg množioca (0..1), pun na najvećem.
+  const flow = () => ({
+    streak,
+    multiplier: multiplier(),
+    progress: multiplier() >= MAX_MULTIPLIER ? 1 : (streak % STREAK_STEP) / STREAK_STEP,
+  })
 
   function error(expected, got) {
     errors++
     queryErrors++
+    const lost = streak
     streak = 0
-    return [{ type: 'error', expected, got, multiplier: multiplier() }]
+    return [{ type: 'error', expected, got, lost, ...flow() }]
   }
 
   function execute() {
@@ -77,7 +84,7 @@ export function createEngine() {
     streak++
     maxStreak = Math.max(maxStreak, streak)
     const after = multiplier()
-    const events = [{ type: 'correct', points: CHAR_POINTS * after, multiplier: after, up: after > before }]
+    const events = [{ type: 'correct', points: CHAR_POINTS * after, up: after > before, ...flow() }]
 
     if (key === '\n') {
       while (text[pos] === ' ') pos++
