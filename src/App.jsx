@@ -17,7 +17,7 @@ export default function App() {
   const game = product && getGame(product.gameId)
 
   return (
-    <ProductTheme product={product} className="h-full">
+    <ProductTheme product={product} className="app-bg h-full">
       {screen === SCREEN.MENU && <MenuScreen />}
       {screen === SCREEN.BANNER && <BannerScreen product={product} game={game} />}
       {screen === SCREEN.GAME && <GameScreen product={product} game={game} />}

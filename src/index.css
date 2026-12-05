@@ -47,6 +47,18 @@
   --animate-card-hit: card-hit 0.5s var(--ease-out-soft) both;
   --animate-zone-flash: zone-flash 0.45s var(--ease-out-soft) both;
   --animate-toast: toast 1.6s var(--ease-out-soft) both;
+  --animate-screen-in: screen-in 0.5s var(--ease-out-soft) both;
+
+  @keyframes screen-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 
   @keyframes shake {
     0%,
@@ -151,6 +163,34 @@
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
     0 0 32px -4px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+@utility text-accent-gradient {
+  background-image: linear-gradient(135deg, var(--accent-from), var(--accent-via), var(--accent-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Pozadina aplikacije: mekani sjaj u boji proizvoda + fina mreža. */
+.app-bg {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 110%, color-mix(in srgb, var(--accent-to) 14%, transparent), transparent 70%),
+    var(--color-ink);
+}
+.app-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 30%, transparent 100%);
 }
 
 html,
