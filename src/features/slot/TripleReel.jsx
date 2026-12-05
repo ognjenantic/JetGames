@@ -20,7 +20,7 @@ import {
   snapStop,
   stopPosition,
   stripAt,
-} from './slotMachine.js'
+} from './tripleReel.js'
 
 /*
  * Slot aparat sa tri bubnja (otvara se sa tri brza pritiska na Space/SPIN u SlotReel-u).
@@ -81,7 +81,7 @@ const BULB_CLASS = {
   win: 'slot-bulbs-win',
 }
 
-export default function SlotMachine({ previousId, onLand, onResult, onClose }) {
+export default function TripleReel({ previousId, onLand, onResult, onClose }) {
   const { icon, gap } = useSize()
   const step = icon + gap
   const reelWidth = icon + 30

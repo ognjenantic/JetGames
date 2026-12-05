@@ -1217,7 +1217,7 @@ body {
 }
 
 /*
- * ===== Slot aparat sa tri bubnja (features/slot/SlotMachine.jsx) =====
+ * ===== Slot aparat sa tri bubnja (features/slot/TripleReel.jsx) =====
  * Kabinet sa sijalicama i marquee-om, tri prozora bubnja (senka cilindra + staklo),
  * linija dobitka, ručica, LED displej i novčići. Boje su iz --accent* i neutralnih tokena.
  */

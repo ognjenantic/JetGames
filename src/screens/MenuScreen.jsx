@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import QuickMenu from '../features/dev/QuickMenu.jsx'
 import { topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
-import SlotMachine from '../features/slot/SlotMachine.jsx'
+import TripleReel from '../features/slot/TripleReel.jsx'
 import SlotReel from '../features/slot/SlotReel.jsx'
 import AudioControls from '../ui/AudioControls.jsx'
 import IconButton from '../ui/IconButton.jsx'
@@ -81,7 +81,7 @@ export default function MenuScreen() {
       </header>
 
       {machine ? (
-        <SlotMachine
+        <TripleReel
           previousId={productId}
           onLand={onLand}
           onResult={onResult}
