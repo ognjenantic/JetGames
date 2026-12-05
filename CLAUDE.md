@@ -78,6 +78,8 @@ Urađeno:
 - Garbage Collector (IntelliJ IDEA): Space Invaders na heap-u, canvas sa fiksnim svetom 960x600 koji se skalira. Pixel art sprajtovi (`sprites.js`, dva frejma marša) u bojama gradijenta logotipa iz `product.colors`: `chip` memorijski čip sa pinovima-nožicama (Young Gen, from, 10), `cup` šolja Java kafe koja se puši (Old Gen, via, 20), `dimm` RAM modul sa zlatnim kontaktima iz kog curi kap (memory leak, to, 40, dva pogotka); pri uništenju se rasipaju bitovi 0/1. Kolektor je brod u gradijentu sa crnim JetBrains ekranom; Space/↑/W puca (drži za rafal), ←/→ ili A/D. Formacija 5x10 maršira i ubrzava kako se prazni; izuzeci (crveni cik-cak) gađaju igrača, mogu se oboriti hicem (`catch` +15). Bunkeri su blokovi memorije koji se krune. System.gc() tanjir: 100–300 i Parallel GC (dupli hitac, 7 s). 3 života, pogodak −100; formacija na crvenoj liniji ili 0 života: `end('failed')`. Očišćen talas: bonus, GC sweep i novi talas niže i brži. Combo do x3 (na 5 pogodaka), promašaj ga resetuje. Statusna traka: životi, Memory Indicator (heap), wave. Logika u `engine.js`, crtanje u `render.js` (zvezde, glow, krhotine). Summary: `shots`, `hits`, `accuracy`, `collected`, `byKind`, `caught`, `ufos`, `waves`, `wave`, `livesLost`, `maxCombo`, `death`, `learned` (GC pojmovi).
 - Leaderboard po igrama: `LeaderboardScreen` ima tabove (Ukupno + po jedna lista za svaku igru, tema menja akcenat po proizvodu, trenutni nadimak je istaknut). `ResultsScreen` ima unos nadimka + „Sačuvaj“ (`submitScore` u listu te igre), plasman i poruku „Novi lični rekord“.
 
+- `fact` (banner) i `tip` (kartica „Šta si naučio“) za svih šest proizvoda u `data/products.js`, provereni na zvaničnim JetBrains stranicama i blogu. Savet je vezan za igru tog proizvoda (npr. Find Action za Shortcut Hero, Memory tab za Garbage Collector).
+
 Placeholderi (rade, ali nisu prava implementacija):
 - `BannerScreen`, `ResultsScreen`, `LeaderboardScreen`: osnovni raspored, bez završnog dizajna. Nedostaju prikaz `result.summary` (npr. naučene prečice iz Shortcut Hero-a) i animacija novog rekorda.
 
@@ -86,7 +88,6 @@ Placeholderi (rade, ali nisu prava implementacija):
 
 Poznate privremene vrednosti:
 - `colors` u `data/products.js` su približne (Air je nagađanje; DataGrip je preuzet iz `datagrip.svg`); zameniti hex kodovima iz zvaničnih SVG logotipa.
-- `fact` i `tip` za svaki proizvod su `TODO`.
 - `public/favicon.svg` je i dalje Vite-ov.
 
 Plan: funkcionalnosti se rade deo po deo (slot bubanj, banner, pa pojedinačne igre, rezultati i leaderboard). Posle svakog dela ažurirati ovaj odeljak.
