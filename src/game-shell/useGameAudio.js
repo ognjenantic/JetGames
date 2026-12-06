@@ -40,9 +40,11 @@ export function useGameAudio(session) {
       if (state.status === 'running') {
         const second = Math.ceil(state.timeLeft)
         if (second !== lastSecond) {
+          // Tik samo kada sekunda istekne, ne kada se vreme doda.
+          if (second < lastSecond && second > 0 && second <= URGENT_SECONDS) sfx.play('clock', { urgent: second <= 3 })
           lastSecond = second
-          if (second > 0 && second <= URGENT_SECONDS) sfx.play('clock', { urgent: second <= 3 })
         }
+        if (state.timeGain && state.timeGain !== previous.timeGain) sfx.play('timebonus', { reset: state.timeGain.reset })
         const multiplier = state.meter?.multiplier ?? 1
         if (multiplier > (previous.meter?.multiplier ?? 1)) sfx.play('multiplier', { level: multiplier })
       }

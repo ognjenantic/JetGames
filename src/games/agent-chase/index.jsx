@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { sfx } from '../../audio/sfx.js'
+import { edgeAwayFrom } from '../../game-shell/dock.js'
 import { attachSwipe } from '../../game-shell/swipe.js'
 import { HEART_PATH } from '../../ui/icons.jsx'
 
@@ -620,7 +621,12 @@ export default function AgentChase({ session, product }) {
           // Sledeći nivo: novi lavirint (posle poslednjeg kreće ispočetka, ali agenti ostaju brži).
           level++
           stats.levels = level
-          session.getState().addScore(LEVEL_BONUS, `Level clear +${LEVEL_BONUS}`, { at: playerAt() })
+          // Očišćen lavirint vraća tajmer na puno: sledeći nivo ima brže agente.
+          const gained = session.getState().resetTime()
+          session.getState().addScore(LEVEL_BONUS, `Level clear +${LEVEL_BONUS}`, {
+            at: playerAt(),
+            sub: gained ? 'vreme ↺' : null,
+          })
           session.getState().setSummary({ ...stats })
           sfx.play('complete')
           maze = mazes[level % mazes.length]
@@ -905,10 +911,23 @@ export default function AgentChase({ session, product }) {
       }
     }
 
+    // Najave i oznake bez mesta idu uz ivicu table dalju od kursora (gornji dok stoji u sredini HUD-a).
+    let dockCheck = 0
+    function followDock(dt) {
+      dockCheck -= dt
+      if (dockCheck > 0) return
+      dockCheck = 0.25
+      const { dockEdge, setDockEdge } = session.getState()
+      setDockEdge(edgeAwayFrom(canvas.getBoundingClientRect(), playerAt().y, dockEdge))
+    }
+
     const loop = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
-      if (session.getState().status === 'running') update(dt)
+      if (session.getState().status === 'running') {
+        update(dt)
+        followDock(dt)
+      }
       draw()
       frame = requestAnimationFrame(loop)
     }

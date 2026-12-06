@@ -1,17 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 import { sfx } from '../audio/sfx.js'
-
-// Combo bez metra (igra javlja samo broj): FEVER na ovoliko zaredom.
-const FEVER_COMBO = 20
-
-const clamp01 = (value) => Math.max(0, Math.min(1, value))
-
-/** 0..1: koliko je igrač "zagrejan". Sa metrom po množiocu (x1 → x3), inače po broju combo-a. */
-function heatOf(combo, meter) {
-  if (meter) return clamp01(((meter.multiplier ?? 1) - 1) / 2)
-  return clamp01(combo / FEVER_COMBO)
-}
+import { useHeat } from './heat.js'
 
 /*
  * Okvir table za sve igre: neon ivica u gradijentu proizvoda koja jača sa combo-om,
@@ -23,9 +13,8 @@ export default function BoardFrame({ session, children }) {
   const status = useStore(session, (s) => s.status)
   const effect = useStore(session, (s) => s.effect)
   const urgent = useStore(session, (s) => Math.ceil(s.timeLeft) <= 10)
-  const heat = useStore(session, (s) => heatOf(s.combo, s.meter))
+  const { heat, fever } = useHeat(session)
   const running = status === 'running'
-  const fever = running && heat >= 1
 
   // Ulazak u FEVER se čuje jednom.
   const wasFever = useRef(false)

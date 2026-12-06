@@ -10,6 +10,8 @@ const WRONG_VISIBLE = 1500 // ms koliko pogrešan par ostaje otvoren
 const HINT_VISIBLE = 1600 // ms koliko traje isticanje posle Find Usages
 const NEXT_ROUND_DELAY = 750
 const PEEK_DELAY = 350 // ms između nove table i "indeksiranja", da se vidi okretanje
+const ROUND_TIME = 10 // s: očišćena tabla produžava partiju (pokriva i „Indexing…“ sledeće runde)
+const FLAWLESS_TIME = 15 // s: runda bez promašaja
 
 /*
  * Web Stack Memory (WebStorm): memorija sa parovima tehnologija i koda.
@@ -94,9 +96,11 @@ export default function WebStackMemory({ session, product }) {
           }, WRONG_VISIBLE)
         } else if (event.type === 'cleared') {
           addScore(event.bonus)
+          const gained = session.getState().addTime(event.flawless ? FLAWLESS_TIME : ROUND_TIME)
+          const time = gained ? ` · +${gained} s` : ''
           announce(
             event.flawless ? 'Bez greške' : `Runda ${event.round} očišćena`,
-            event.flawless ? `Runda ${event.round} · +${event.bonus} (+${FLAWLESS_BONUS})` : `+${event.bonus}`,
+            event.flawless ? `Runda ${event.round} · +${event.bonus} (+${FLAWLESS_BONUS})${time}` : `+${event.bonus}${time}`,
           )
           sfx.play('complete')
           later(() => {

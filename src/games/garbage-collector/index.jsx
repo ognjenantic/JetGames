@@ -16,6 +16,8 @@ const KEYS = {
 const DEATH_DELAY = 1200 // ms: igrač vidi eksploziju pre ekrana sa rezultatom
 const DEATH_TEXT = { oom: 'OutOfMemoryError', lives: 'Kolektor je uništen' }
 const HEAP_MB = 512
+// Nasumični događaji koji prete igraču: najava je crvena.
+const DANGER_EVENTS = new Set(['divers', 'storm'])
 
 /*
  * Garbage Collector (IntelliJ IDEA): Space Invaders na heap-u. Formacija
@@ -119,7 +121,10 @@ export default function GarbageCollector({ session, product }) {
             changed = true
             break
           case 'event':
-            renderer.banner(EVENTS[event.id].title, EVENTS[event.id].sub, renderer.eventColor(event.id))
+            // Najava ide u dok na vrhu table (ne preko polja); opasni događaji su crveni.
+            announce(EVENTS[event.id].title, EVENTS[event.id].sub, DANGER_EVENTS.has(event.id) ? 'danger' : 'accent', {
+              sound: false,
+            })
             sfx.play('alarm')
             break
           case 'damage':
@@ -170,12 +175,15 @@ export default function GarbageCollector({ session, product }) {
             deathTimer = setTimeout(() => session.getState().end('failed', engine.summary()), DEATH_DELAY)
             changed = true
             break
-          case 'wave':
+          case 'wave': {
             addScore(event.bonus)
-            announce(`Wave ${event.wave} očišćen`, `Heap je prazan · +${event.bonus}`)
+            // Očišćen talas vraća tajmer na puno: novi talas je niži i brži.
+            const gained = session.getState().resetTime()
+            announce(`Wave ${event.wave} očišćen`, `Heap je prazan · +${event.bonus}${gained ? ' · vreme ↺' : ''}`)
             sfx.play('complete')
             changed = true
             break
+          }
           default:
             break
         }

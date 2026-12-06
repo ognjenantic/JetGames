@@ -10,28 +10,38 @@ export const GAME_DURATION = 60 // sekundi, zajedničko za sve igre
  * status: 'countdown' -> 'running' <-> 'paused' -> 'ended'
  * Za vreme pauze tajmer stoji, a igre (koje rade samo dok je status 'running') miruju.
  * razlog kraja (reason): 'timeout' | 'completed' | 'failed'
+ *
+ * Vreme se dobija napretkom: igra za svoj veliki korak (očišćen talas, nivo, runda,
+ * izvršen upit...) zove addTime(sekunde) ili resetTime(). Preostalo vreme nikad ne
+ * prelazi `duration`, pa partija bez napretka i dalje traje najviše 60 s.
+ * `elapsed` je stvarno odigrano vreme (ne `duration - timeLeft`, jer se vreme dodaje).
  */
 /*
- * Oznake bez zadatog mesta iskaču razbacane po sredini table, kao u arkadnim igrama:
- * nasumično u centralnoj zoni (procenti table), dovoljno daleko od prethodne.
- * Igra može da zada i tačno mesto (`at`, koordinate prozora: clientX/clientY),
+ * Oznake bez zadatog mesta i velike najave ne idu preko sredine table, gde se igra:
+ * stoje u „doku“ uz gornju ili donju ivicu table (`dockEdge`, crta ga `EventDock`).
+ * Ivicu bira igra: stalno (`scoring.dock` u registry.js) ili usput (`setDockEdge`,
+ * npr. suprotna polovina od igrača, vidi `dock.js`). U doku su oznake razbacane
+ * vodoravno, u dva reda: oznaka koja stigne dok prethodna još stoji ide u drugi red,
+ * da se ne preklope ni na uskom ekranu.
+ * Igra može da zada i tačno mesto oznake (`at`, koordinate prozora: clientX/clientY),
  * npr. pojedeni paket ili otvorenu karticu, pa oznaka iskače baš tamo.
  */
-const POPUP_ZONE = { x: [24, 76], y: [26, 64] }
-const POPUP_MIN_GAP = 16 // procenata
+const DOCK_X = [26, 74] // procenti širine table
+const DOCK_MIN_GAP = 16 // procenata
+const DOCK_ROW_WINDOW = 1100 // ms: koliko dugo prethodna oznaka zauzima svoj red
 const MAX_POPUPS = 8
 
 const rand = ([min, max]) => min + Math.random() * (max - min)
 
-function scatter(last) {
+/** Mesto sledeće oznake u doku: red 0 (uz ivicu ili najavu) ili 1, i x u procentima. */
+function dockSlot(last, now) {
+  const row = last && now - last.at < DOCK_ROW_WINDOW ? 1 - last.row : 0
   let x = 50
-  let y = 45
   for (let attempt = 0; attempt < 6; attempt++) {
-    x = rand(POPUP_ZONE.x)
-    y = rand(POPUP_ZONE.y)
-    if (!last || Math.hypot(x - last.x, y - last.y) >= POPUP_MIN_GAP) break
+    x = rand(DOCK_X)
+    if (!last || Math.abs(x - last.x) >= DOCK_MIN_GAP) break
   }
-  return { x, y }
+  return { row, x, at: now }
 }
 
 /** Veća nagrada = veća oznaka; tekst bez poena (npr. "Promašaj") ostaje osnovne veličine. */
@@ -43,14 +53,18 @@ function popupSize(points) {
   return 1
 }
 
-export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
+export function createGameSession({ duration = GAME_DURATION, onEnd, dock = 'top' } = {}) {
   let nextId = 0
-  let lastScatter = null
+  let lastSlot = null
 
   return createStore((set, get) => ({
     status: 'countdown',
     duration,
     timeLeft: duration,
+    // Odigrane sekunde (bez odbrojavanja i pauze).
+    elapsed: 0,
+    // Poslednje dobijeno vreme, HUD ga prikazuje po `id`-u: { id, seconds, reset }
+    timeGain: null,
     score: 0,
     // Poslednja promena skora: HUD po `id`-u ponovo pokreće "udarac" animaciju.
     scoreEvent: { id: 0, points: 0 },
@@ -58,8 +72,10 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
     // Combo metar igre (null = samo broj): { multiplier, progress 0..1 do sledećeg nivoa, timer 0..1 }
     meter: null,
     popups: [],
-    // Velika najava na sredini table (npr. "Runda očišćena", "25 zaredom").
+    // Velika najava u doku uz ivicu table (npr. "Runda očišćena", "25 zaredom").
     announcement: null,
+    // Ivica table za najave i oznake bez mesta: 'top' | 'bottom'.
+    dockEdge: dock,
     summary: null,
     reason: null, // razlog kraja, kada je status 'ended'
     // Poslednji efekat table (GameShell/BoardFrame ga crta po `id`-u): { id, kind, tone, strength }
@@ -82,8 +98,28 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
       const state = get()
       if (state.status !== 'running') return
       const timeLeft = Math.max(0, state.timeLeft - dt)
-      set({ timeLeft })
+      set({ timeLeft, elapsed: state.elapsed + dt })
       if (timeLeft === 0) get().end('timeout')
+    },
+
+    /**
+     * Nagrada vremenom za napredak: dodaje `seconds`, najviše do punog tajmera.
+     * Vraća stvarno dobijene sekunde (zaokružene), da ih igra napiše u svojoj najavi.
+     */
+    addTime: (seconds) => get().setTimeLeft(get().timeLeft + seconds),
+
+    /** Veliki napredak (novi nivo, očišćen talas): tajmer se vraća na puno. Vraća dobijene sekunde. */
+    resetTime: () => get().setTimeLeft(get().duration, { reset: true }),
+
+    /** Zajedničko za addTime/resetTime: novo preostalo vreme (najviše `duration`) i oznaka u HUD-u. */
+    setTimeLeft: (value, { reset = false } = {}) => {
+      const state = get()
+      if (state.status !== 'running') return 0
+      const timeLeft = Math.min(state.duration, value)
+      const gained = Math.round(timeLeft - state.timeLeft)
+      if (gained <= 0) return 0
+      set({ timeLeft, timeGain: { id: nextId++, seconds: gained, reset } })
+      return gained
     },
 
     /**
@@ -120,7 +156,7 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
 
     /**
      * Iskakuća oznaka. tone: 'accent' (boja proizvoda) ili 'danger' (crveno).
-     * options: points (veličina), at ({ x, y } u koordinatama prozora; bez toga razbacano),
+     * options: points (veličina), at ({ x, y } u koordinatama prozora; bez toga u doku uz ivicu table),
      * variant (stil igre, npr. 'grade-perfect', 'pixel', 'terminal'), sub (manji drugi red),
      * icon (sličica posle teksta, iste visine kao cifre: 'heart' za izgubljen život).
      */
@@ -128,7 +164,10 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
       const { points = null, at = null, variant = null, sub = null, icon = null } = options
       let place
       if (at) place = { client: true, x: at.x, y: at.y }
-      else place = lastScatter = scatter(lastScatter)
+      else {
+        lastSlot = dockSlot(lastSlot, Date.now())
+        place = { dock: get().dockEdge, row: lastSlot.row, x: lastSlot.x }
+      }
       const popup = {
         id: nextId++,
         text,
@@ -138,7 +177,7 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
         variant,
         size: popupSize(points),
         burst: points >= 100,
-        rotate: at ? rand([-4, 4]) : rand([-9, 9]),
+        rotate: rand([-4, 4]),
         drift: rand([-28, 28]),
         ...place,
       }
@@ -148,10 +187,18 @@ export function createGameSession({ duration = GAME_DURATION, onEnd } = {}) {
     dismissPopup: (id) =>
       set((state) => ({ popups: state.popups.filter((popup) => popup.id !== id) })),
 
-    /** Velika najava preko sredine table; nova zamenjuje staru. */
-    announce: (title, sub = null, tone = 'accent') => {
+    /** Ivica doka za sledeće najave i oznake; one koje su već na ekranu ostaju gde su. */
+    setDockEdge: (edge) => {
+      if (get().dockEdge !== edge) set({ dockEdge: edge })
+    },
+
+    /**
+     * Velika najava u doku uz ivicu table; nova zamenjuje staru.
+     * options: sound (false kada igra uz najavu pušta svoj zvuk).
+     */
+    announce: (title, sub = null, tone = 'accent', { sound = true } = {}) => {
       if (get().status !== 'running') return
-      set({ announcement: { id: nextId++, title, sub, tone } })
+      set({ announcement: { id: nextId++, title, sub, tone, sound, edge: get().dockEdge } })
       get().fx('flash', { tone })
     },
 

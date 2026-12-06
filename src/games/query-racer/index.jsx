@@ -14,6 +14,8 @@ const IS_TOUCH = window.matchMedia?.('(pointer: coarse)').matches ?? false
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const EXECUTE_LABEL = IS_TOUCH ? '▶ Run' : IS_MAC ? '⌘↵' : 'Ctrl+Enter'
 const NEXT_QUERY_DELAY = 800 // ms koliko se vidi rezultat pre sledećeg upita
+const QUERY_TIME = 5 // s: izvršen upit produžava partiju
+const CLEAN_QUERY_TIME = 8 // s: upit bez greške
 const LOG_VISIBLE = 2 // poslednja izvršavanja u Output panelu
 
 /** Taster iz događaja: znak, '\n' za Enter, EXECUTE za Ctrl/⌘+Enter, ili null. */
@@ -79,16 +81,13 @@ export default function QueryRacer({ session }) {
   }, [touch, gameStatus])
 
   // Re-render jednom u sekundi, za živi WPM.
-  const secondsLeft = useStore(session, (s) => Math.ceil(s.timeLeft))
-  const duration = useStore(session, (s) => s.duration)
+  // Odigrano vreme, a ne 60 − preostalo, jer izvršen upit dodaje vreme.
+  const elapsed = useStore(session, (s) => Math.floor(s.elapsed))
 
   useEffect(() => {
     let statusId = 0
     let nextTimer = null
-    const elapsed = () => {
-      const state = session.getState()
-      return state.duration - state.timeLeft
-    }
+    const elapsed = () => session.getState().elapsed
 
     /** Sledeći upit; posle poslednjeg partija je gotova. */
     function advance() {
@@ -150,8 +149,10 @@ export default function QueryRacer({ session }) {
           setStatus({ id: statusId++, tone: 'ready', text: `Upit je otkucan, izvrši ga sa ${EXECUTE_LABEL}` })
         } else if (item.type === 'executed') {
           const { entry, clean, points } = item
+          const gained = session.getState().addTime(clean ? CLEAN_QUERY_TIME : QUERY_TIME)
+          const time = gained ? ` · +${gained} s` : ''
           addScore(points, `✓ ${entry.concept} +${points}`, {
-            sub: clean ? `bez grešaka +${points - QUERY_BONUS}` : `grešaka: ${entry.errors}`,
+            sub: clean ? `bez grešaka +${points - QUERY_BONUS}${time}` : `grešaka: ${entry.errors}${time}`,
           })
           sfx.play('execute')
           setLog((current) => [...current, { ...entry, n: current.length, time: clock() }].slice(-LOG_VISIBLE))
@@ -180,7 +181,6 @@ export default function QueryRacer({ session }) {
     return line
   }, [pos, query])
   const wrong = status?.tone === 'error'
-  const elapsed = duration - secondsLeft
 
   return (
     <div className="flex h-full flex-col">

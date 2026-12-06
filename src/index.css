@@ -212,6 +212,19 @@
 }
 
 /*
+ * Gradijent u slovima + sjaj: roditelj ima `filter` (sjaj) i zadaje `--glow-fill`, a gradijent
+ * je na unutrašnjem `.glow-fill`. Safari na elementu koji ima i `background-clip: text` i
+ * `filter` crta sjaj kao pravougaonik oko teksta (i ne gasi ga glatko u animaciji).
+ */
+.glow-fill {
+  display: inline-block;
+  background-image: var(--glow-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/*
  * Arkadni skor (game-shell): iskakuće oznake razbacane po tabli, glavni broj u
  * zaglavlju i combo značka. Promenljive (--popup-*) postavlja ScorePopups.
  */
@@ -227,10 +240,7 @@
   animation: score-popup 1.15s var(--ease-out-soft) both;
 }
 .score-popup-accent {
-  background-image: linear-gradient(135deg, #fff 0%, var(--accent-from) 35%, var(--accent-via) 70%, var(--accent-to));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  --glow-fill: linear-gradient(135deg, #fff 0%, var(--accent-from) 35%, var(--accent-via) 70%, var(--accent-to));
   filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85))
     drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 70%, transparent));
 }
@@ -239,6 +249,14 @@
   filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85))
     drop-shadow(0 0 14px color-mix(in srgb, var(--color-danger) 70%, transparent));
   animation-name: score-popup-danger;
+}
+/* Oznake bez gradijenta (greška i stilovi igara sa ravnom bojom). */
+.score-popup-danger .glow-fill,
+.score-popup-alloc .glow-fill,
+.score-popup-pixel .glow-fill,
+.score-popup-terminal .glow-fill {
+  background-image: none;
+  color: inherit;
 }
 @keyframes score-popup {
   0% {
@@ -318,10 +336,7 @@
   display: inline-block;
   min-width: 4ch;
   text-align: center;
-  background-image: linear-gradient(180deg, #fff 10%, var(--accent-from) 55%, var(--accent-via));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  --glow-fill: linear-gradient(180deg, #fff 10%, var(--accent-from) 55%, var(--accent-via));
   filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 55%, transparent));
 }
 .score-main-punch {
@@ -329,7 +344,7 @@
 }
 .score-main-hit {
   animation: score-hit 0.4s var(--ease-out-soft);
-  background-image: linear-gradient(180deg, #fff 0%, var(--color-danger) 45%);
+  --glow-fill: linear-gradient(180deg, #fff 0%, var(--color-danger) 45%);
 }
 @keyframes score-punch {
   0% {
@@ -561,66 +576,91 @@
   animation-duration: 0.9s;
 }
 
-/* Velika najava na sredini table. */
+/*
+ * Velika najava u doku uz ivicu table (EventDock): kompaktna traka koja ulazi sa ivice,
+ * da ne zaklanja igru na sredini table. --dock-from je smer ulaska (gore ili dole).
+ */
 .announcement {
+  --dock-from: -18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.9rem 2.5rem;
+  gap: 0.1rem;
+  max-width: min(36rem, 100%);
+  padding: 0.35rem 2.25rem 0.4rem;
   border-block: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--color-ink) 82%, transparent) 15%,
-    color-mix(in srgb, var(--color-ink) 82%, transparent) 85%,
+    color-mix(in srgb, var(--color-ink) 78%, transparent) 14%,
+    color-mix(in srgb, var(--color-ink) 78%, transparent) 86%,
     transparent
   );
+  text-align: center;
   font-family: var(--font-mono);
-  animation: announcement 1.7s var(--ease-out-soft) both;
+  animation: announcement 1.9s var(--ease-out-soft) both;
+}
+.announcement-bottom {
+  --dock-from: 18px;
 }
 .announcement-title {
-  font-size: clamp(1.6rem, 4.2vw, 3.4rem);
+  font-size: clamp(1.05rem, 2.4vw, 1.9rem);
   font-weight: 800;
+  line-height: 1.15;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent) 70%, transparent));
+  text-wrap: balance;
+  --glow-fill: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 70%, transparent));
 }
 .announcement-sub {
-  font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+  font-size: clamp(0.6rem, 1vw, 0.8rem);
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--color-fg-muted);
 }
 .announcement-danger {
   border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
 }
 .announcement-danger .announcement-title {
-  background-image: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-danger) 70%, transparent));
+  --glow-fill: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--color-danger) 70%, transparent));
 }
 @keyframes announcement {
   0% {
     opacity: 0;
-    transform: scaleX(0.2) scaleY(0.6);
+    transform: translateY(var(--dock-from)) scaleX(0.35);
   }
   12% {
     opacity: 1;
-    transform: scaleX(1.08) scaleY(1.05);
+    transform: translateY(0) scaleX(1.05);
   }
   20%,
-  78% {
+  80% {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
   100% {
     opacity: 0;
-    transform: scale(1.06);
+    transform: translateY(var(--dock-from));
+  }
+}
+/* Nizak ekran (telefon položeno): dok je tanji, da tabli ostane što više visine. */
+@media (max-height: 540px) {
+  .announcement {
+    padding: 0.2rem 1.75rem 0.25rem;
+  }
+  .announcement-title {
+    font-size: clamp(0.9rem, 2.2vw, 1.25rem);
+  }
+  .announcement-sub {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+  }
+  .dock-lane > * {
+    scale: 0.78;
   }
 }
 
@@ -641,7 +681,7 @@
     animation: none;
   }
   .announcement {
-    animation: toast 1.7s var(--ease-out-soft) both;
+    animation: toast 1.9s var(--ease-out-soft) both;
   }
 }
 
@@ -1004,10 +1044,7 @@ body {
   font-weight: 800;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  --glow-fill: linear-gradient(180deg, #fff 15%, var(--accent-from) 60%, var(--accent-via));
   filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 65%, transparent));
 }
 .blink-arcade {
@@ -1193,14 +1230,11 @@ body {
   font-size: clamp(2.6rem, 8vw, 6rem);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  background-image: linear-gradient(180deg, #fff 15%, var(--accent-from) 55%, var(--accent-via));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  --glow-fill: linear-gradient(180deg, #fff 15%, var(--accent-from) 55%, var(--accent-via));
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 0 28px var(--accent));
 }
 .end-splash-danger .end-splash-title {
-  background-image: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
+  --glow-fill: linear-gradient(180deg, #fff 10%, var(--color-danger) 60%);
   filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 0 28px var(--color-danger));
 }
 @keyframes end-splash {
@@ -1237,6 +1271,73 @@ body {
 .timer-urgent + .timer-head,
 .timer-head-urgent {
   background: radial-gradient(circle, #fff 15%, var(--color-danger) 45%, transparent 70%);
+}
+/*
+ * Dobijeno vreme (addTime/resetTime): traka klizne do nove dužine. Prelaz je stalno uključen;
+ * tajmer se menja svaki frejm, pa kratak prelaz samo neprimetno kasni (~0,3 s = 0,5% trake).
+ */
+.timer-fill {
+  transition: transform 0.3s var(--ease-out-soft);
+}
+.timer-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #fff, var(--accent), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: timer-flash 0.7s var(--ease-out-soft) both;
+}
+@keyframes timer-flash {
+  from {
+    background-position: -100% 0;
+    opacity: 1;
+  }
+  to {
+    background-position: 200% 0;
+    opacity: 0.2;
+  }
+}
+/* Sekunde u zaglavlju "udare", a dobijeno vreme ispliva ispod njih. */
+.time-pulse {
+  display: inline-block;
+  animation: time-pulse 0.5s var(--ease-overshoot) both;
+}
+@keyframes time-pulse {
+  0% {
+    transform: scale(1);
+    color: var(--color-fg-muted);
+  }
+  35% {
+    transform: scale(1.35);
+    color: var(--accent);
+    text-shadow: 0 0 10px var(--accent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.time-gain {
+  animation: time-gain 1.4s var(--ease-out-soft) both;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+@keyframes time-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 /* Leaderboard: redovi ulaze jedan za drugim. */
@@ -1277,14 +1378,32 @@ body {
   .danger-vignette,
   .timer-urgent,
   .leader-first,
-  .fever-badge {
+  .fever-badge,
+  .time-pulse {
     animation: none !important;
   }
   .screen-flash,
   .fx-edge,
   .shockwave,
-  .backdrop-dots {
+  .backdrop-dots,
+  .timer-flash {
     display: none;
+  }
+  .timer-fill {
+    transition: none;
+  }
+  /* Dobijeno vreme ostaje čitljivo: samo se pojavi i nestane, bez pomeranja. */
+  .time-gain {
+    animation: time-gain-fade 1.4s linear both;
+  }
+}
+@keyframes time-gain-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
@@ -1704,4 +1823,11 @@ body {
 .gfx-lite [class*='backdrop-blur'] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* Dobijeno vreme: bez odsjaja preko tajmer trake i sjaja oko teksta. */
+.gfx-lite .timer-flash {
+  display: none;
+}
+.gfx-lite .time-gain {
+  text-shadow: none;
 }

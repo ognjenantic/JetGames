@@ -53,7 +53,9 @@ export default function MenuScreen() {
           {/* HI-SCORE kao na arkadnom kabinetu: najbolji ukupni rezultat. */}
           {leader ? (
             <div className="flex items-baseline gap-2 rounded-lg border border-line-strong bg-panel/70 px-2.5 py-1.5 font-mono text-xs sm:gap-3 sm:px-3">
-              <span className="arcade-text text-[10px]">Hi-score</span>
+              <span className="arcade-text text-[10px]">
+                <span className="glow-fill">Hi-score</span>
+              </span>
               <span className="font-bold text-fg tabular-nums">{leader.score}</span>
               <span className="hidden max-w-32 truncate text-fg-muted min-[420px]:inline">{leader.nickname}</span>
             </div>
@@ -135,7 +137,9 @@ export default function MenuScreen() {
 function PressSpace({ className }) {
   return (
     <p className={`items-center gap-2.5 text-xs text-fg-muted ${className}`}>
-      <span className="arcade-text blink-arcade">Press</span> <Kbd>Space</Kbd>
+      <span className="arcade-text blink-arcade">
+        <span className="glow-fill">Press</span>
+      </span> <Kbd>Space</Kbd>
     </p>
   )
 }

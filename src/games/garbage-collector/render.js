@@ -55,8 +55,6 @@ export function readTheme(element, product) {
 
 export function createRenderer(canvas, theme, { reducedMotion = false, world = createWorld(960, 600) } = {}) {
   const { width: WORLD_W, height: WORLD_H, playerY: PLAYER_Y, groundY: GROUND_Y, oomY: OOM_Y } = world
-  // Najava događaja je pravljena za širinu 960; u užem svetu se smanjuje da stane.
-  const bannerScale = Math.min(1, WORLD_W / 640)
   const ctx = canvas.getContext('2d')
   const KIND_COLOR = {
     chip: theme.from,
@@ -86,7 +84,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, world = c
   let texts = []
   let shake = 0
   let hitFlash = 0
-  let banner = null
   const cache = new Map()
 
   /* ---------- sprajtovi ---------- */
@@ -469,42 +466,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, world = c
     ctx.fillText(`|| Stop-the-World ${left.toFixed(1)}s`, 14, 14)
   }
 
-  /** Najava nasumičnog događaja na sredini polja. */
-  function drawBanner(dt) {
-    if (!banner) return
-    banner.age += dt
-    const life = 2.2
-    if (banner.age >= life) {
-      banner = null
-      return
-    }
-    const t = banner.age / life
-    const a = t < 0.1 ? t / 0.1 : t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1
-    const pop = reducedMotion ? 1 : easeOutBack(clamp01(banner.age / 0.3))
-    ctx.save()
-    ctx.globalAlpha = a
-    ctx.translate(WORLD_W / 2, WORLD_H * 0.42)
-    ctx.scale(pop * bannerScale, pop * bannerScale)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    const line = ctx.createLinearGradient(-200, 0, 200, 0)
-    line.addColorStop(0, alpha(banner.color, 0))
-    line.addColorStop(0.5, alpha(banner.color, 0.18))
-    line.addColorStop(1, alpha(banner.color, 0))
-    ctx.fillStyle = line
-    ctx.fillRect(-320, -34, 640, 68)
-    ctx.shadowColor = banner.color
-    ctx.shadowBlur = 18 * scale * dpr
-    ctx.fillStyle = banner.color
-    ctx.font = `800 30px ${MONO}`
-    ctx.fillText(banner.title, 0, -8)
-    ctx.shadowBlur = 0
-    ctx.fillStyle = theme.fg
-    ctx.font = `500 13px ${MONO}`
-    ctx.fillText(banner.sub, 0, 20)
-    ctx.restore()
-  }
-
   function drawPlayer(view) {
     const { player, powers, shield, elapsed } = view
     const power = powers.rapid
@@ -677,14 +638,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, world = c
     kindColor: (kind) => KIND_COLOR[kind],
     powerColor: (kind) => POWER_COLOR[kind],
     goldColor: () => GOLD,
-    /** Opasni događaji su crveni, povoljni u boji logotipa ili zlatni. */
-    eventColor: (id) =>
-      ({ divers: theme.danger, storm: theme.danger, golden: GOLD, alloc: theme.from, supply: theme.to })[id],
-
-    banner(title, sub, color = theme.danger) {
-      banner = { title, sub, color, age: 0 }
-    },
-
     /** Full GC: talas preko celog polja. */
     shockwave(x, y) {
       rings.push({ x, y, radius: 700, life: 0.7, age: 0, color: '#ffffff' })
@@ -800,7 +753,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, world = c
       drawSweep(view)
       drawFreeze(view)
       drawEffects(dt)
-      drawBanner(dt)
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       drawHitFlash(dt)

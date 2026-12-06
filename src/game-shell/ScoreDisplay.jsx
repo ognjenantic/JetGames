@@ -53,7 +53,7 @@ export default function ScoreDisplay({ session, gameId, scoring = {} }) {
             scoreEvent.id === 0 ? '' : negative ? 'score-main-hit' : 'score-main-punch'
           }`}
         >
-          {formatScore(shown, scoring.format)}
+          <span className="glow-fill">{formatScore(shown, scoring.format)}</span>
         </span>
         <span
           className={`mt-1 text-[10px] tracking-widest uppercase short:hidden ${record ? 'animate-pulse font-bold text-accent' : 'text-fg-unused'}`}

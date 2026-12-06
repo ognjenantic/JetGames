@@ -10,7 +10,7 @@ const REDUCED_END_SPLASH_MS = 700
 /** Pravi novu sesiju za svaku partiju i prosleđuje ishod u tok aplikacije, posle natpisa kraja. */
 export default function GameScreen({ product, game }) {
   const [ended, setEnded] = useState(null)
-  const [session] = useState(() => createGameSession({ onEnd: setEnded }))
+  const [session] = useState(() => createGameSession({ onEnd: setEnded, dock: game.scoring?.dock }))
 
   useEffect(() => {
     if (!ended) return

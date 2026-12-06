@@ -10,12 +10,18 @@ import { lazy } from 'react'
  * - `session` je zustand store iz game-shell/createGameSession.js. Igra iz njega
  *   čita stanje (useStore(session, selector) ili session.getState() u petlji)
  *   i javlja događaje: addScore(), setCombo(), end().
+ *   Za veliki napredak igra nagrađuje vremenom: addTime(s) dodaje sekunde (najviše do punih 60),
+ *   resetTime() vraća tajmer na puno; obe vraćaju stvarno dobijene sekunde (0 ako je sat pun).
+ *   Odigrano vreme je `elapsed` (ne `duration - timeLeft`).
  * - Igra NE crta tajmer, skor ni iskakuće oznake, to radi <GameShell>.
  * - Igra sme da radi samo dok je status === 'running'.
  * - `controls` su nizovi tastera za ikonice na banneru; `touch` su isto to za telefon (banner bira po uređaju).
  * - `scoring` je profil skora koji crta <GameShell>: natpis combo-a (`comboLabel`),
  *   broj koraka do sledećeg množioca (`steps`, tačkice; više od 10 = traka),
- *   format skora (`format`: 'plain' ili 'padded' na 6 cifara) i stil oznaka (`popup`).
+ *   format skora (`format`: 'plain' ili 'padded' na 6 cifara), stil oznaka (`popup`) i ivica
+ *   table za najave i oznake bez mesta (`dock`: 'top' (podrazumevano) ili 'bottom'; igra je
+ *   može menjati usput kroz setDockEdge, npr. dalje od igrača; `dockInset` su klase koje
+ *   sužavaju dok, npr. pored bočnog panela).
  *   Igra javlja metar kroz setCombo(combo, { multiplier, progress, timer }),
  *   mesto oznake kroz addScore(points, label, { at }) i najave kroz announce().
  * - `Summary({ summary })` je prikaz rezultata igre na ekranu sa rezultatom
@@ -56,7 +62,8 @@ export const GAMES = {
       { keys: ['W', 'A', 'S', 'D'], label: 'Ili WASD' },
     ],
     touch: [{ keys: ['Swipe'], label: 'Prevuci prstom u pravcu skretanja' }],
-    scoring: { comboLabel: 'pip install', steps: 5, popup: 'pkg' },
+    // Dok ne ide preko panela requirements.txt (od md).
+    scoring: { comboLabel: 'pip install', steps: 5, popup: 'pkg', dockInset: 'md:right-52 lg:right-64' },
     Component: lazy(() => import('./python-snake/index.jsx')),
     Summary: lazy(() => import('./python-snake/Summary.jsx')),
   },
@@ -97,7 +104,8 @@ export const GAMES = {
       { keys: ['↵'], label: 'Novi red' },
       { keys: ['▶ Run'], label: 'Izvrši upit' },
     ],
-    scoring: { comboLabel: 'Flow', steps: 40, popup: 'terminal' },
+    // Upit se kuca od vrha editora, pa najave idu dole (preko Output panela).
+    scoring: { comboLabel: 'Flow', steps: 40, popup: 'terminal', dock: 'bottom' },
     Component: lazy(() => import('./query-racer/index.jsx')),
     Summary: lazy(() => import('./query-racer/Summary.jsx')),
   },
@@ -114,7 +122,8 @@ export const GAMES = {
       { keys: ['Swipe'], label: 'Prevuci ili dodirni levo / desno za traku' },
       { keys: ['Tap'], label: 'Boost u letu' },
     ],
-    scoring: { comboLabel: 'Build', steps: 3, popup: 'terminal' },
+    // Dok najava ne ide preko panela sa kodom (CodePanel, od lg).
+    scoring: { comboLabel: 'Build', steps: 3, popup: 'terminal', dockInset: 'lg:right-[300px] xl:right-[340px]' },
     Component: lazy(() => import('./inheritance-run/index.jsx')),
     Summary: lazy(() => import('./inheritance-run/Summary.jsx')),
   },

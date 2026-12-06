@@ -20,7 +20,9 @@ export default function ShareScreen() {
           <SiteQr className="short:w-auto short:shrink-0" />
           <div className="flex flex-col items-center gap-5 short:items-start">
             <div className="flex flex-col gap-2">
-              <p className="arcade-text text-[11px]">Skeniraj i igraj</p>
+              <p className="arcade-text text-[11px]">
+                <span className="glow-fill">Skeniraj i igraj</span>
+              </p>
               <h1 className="glitch-in text-2xl font-bold tracking-tight">Igraj na telefonu</h1>
               <p className="text-sm text-fg-muted">Uperi kameru telefona u kod i otvori kabinet u browseru.</p>
             </div>

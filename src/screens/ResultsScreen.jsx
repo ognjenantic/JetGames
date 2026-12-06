@@ -61,7 +61,7 @@ export default function ResultsScreen({ product, result }) {
               key={counted ? 'counted' : 'score'}
               className={`score-main font-mono text-7xl font-bold tabular-nums md:text-8xl ${counted ? 'score-record' : ''}`}
             >
-              {score}
+              <span className="glow-fill">{score}</span>
             </p>
           </div>
 

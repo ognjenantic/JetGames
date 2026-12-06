@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
+import { edgeAwayFrom } from '../../game-shell/dock.js'
 import { attachSwipe } from '../../game-shell/swipe.js'
 import { COLS, CONFLICT_PENALTY, ROWS, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
 
 const LENGTH_MILESTONE = 10 // svakih 10 polja dužine ide oznaka rasta
+const MILESTONE_TIME = 8 // s: nov rekord dužine (svakih 10) produžava partiju
+const DOCK_CHECK = 0.25 // s: koliko često dok najava proverava gde je glava
 
 const KEY_DIRS = {
   ArrowUp: 'up',
@@ -37,7 +40,8 @@ export default function PythonSnake({ session }) {
     const size = box.height > box.width * 1.15 ? { cols: ROWS, rows: COLS } : { cols: COLS, rows: ROWS }
     const engine = createEngine(size)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current), { reducedMotion, ...size })
+    const canvas = canvasRef.current
+    const renderer = createRenderer(canvas, readTheme(boxRef.current), { reducedMotion, ...size })
     let frame
     let last = performance.now()
     let deathTimer
@@ -71,7 +75,8 @@ export default function PythonSnake({ session }) {
           const milestone = Math.floor(engine.summary().length / LENGTH_MILESTONE) * LENGTH_MILESTONE
           if (milestone > lengthMilestone) {
             lengthMilestone = milestone
-            popup(`len(python) == ${milestone}`, 'accent', { points: 100 })
+            const gained = session.getState().addTime(MILESTONE_TIME)
+            popup(`len(python) == ${milestone}`, 'accent', { points: 100, sub: gained ? `+${gained} s` : null })
             sfx.play('grow')
           }
           sfx.play('eat', { step: event.combo })
@@ -123,10 +128,24 @@ export default function PythonSnake({ session }) {
       if (running()) engine.turn(dir)
     }
 
+    // Najave i oznake bez mesta idu uz ivicu table dalju od glave zmije.
+    let dockCheck = 0
+    function followDock(dt) {
+      dockCheck -= dt
+      if (dockCheck > 0) return
+      dockCheck = DOCK_CHECK
+      const head = renderer.clientPoint(engine.view().body[0])
+      const { dockEdge, setDockEdge } = session.getState()
+      setDockEdge(edgeAwayFrom(canvas.getBoundingClientRect(), head.y, dockEdge))
+    }
+
     const loop = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
-      if (running()) apply(engine.update(dt))
+      if (running()) {
+        apply(engine.update(dt))
+        followDock(dt)
+      }
       if (session.getState().status !== 'ended') renderer.draw(engine.view(), dt)
       frame = requestAnimationFrame(loop)
     }

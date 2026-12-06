@@ -6,6 +6,7 @@ import { createRenderer, readTheme } from './render.js'
 const DROP_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'ArrowDown', 'KeyS'])
 const DEATH_DELAY = 1500 // ms: igrač vidi SIGSEGV pre ekrana sa rezultatom
 const BROKEN_STREAK = 6 // od ovoliko poravnatih zaredom se prekid posebno javlja
+const PAGE_TIME = 6 // s: puna stranica (8 blokova) produžava partiju
 
 /** Greške alokacije za odsečen deo bloka (natpis i drugi red oznake). */
 const CUT_LABEL = {
@@ -102,12 +103,17 @@ export default function MallocTower({ session, product }) {
             if (event.swap) sfx.play('swapin')
             break
           }
-          case 'page':
+          case 'page': {
             addScore(event.points)
-            announce('Page fault', `TLB miss · mapira se stranica ${event.vpn.toString(16)} · +${event.points}`)
+            const gained = session.getState().addTime(PAGE_TIME)
+            announce(
+              'Page fault',
+              `TLB miss · mapira se stranica ${event.vpn.toString(16)} · +${event.points}${gained ? ` · +${gained} s` : ''}`,
+            )
             renderer.page(event)
             sfx.play('pagefault')
             break
+          }
           case 'swap':
             popup('swapped out', 'danger', { variant: 'alloc', sub: 'major page fault · 2x poena' })
             sfx.play('swapout')

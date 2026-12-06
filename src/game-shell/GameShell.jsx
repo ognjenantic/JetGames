@@ -4,10 +4,10 @@ import { useAppStore } from '../app/store.js'
 import AudioControls from '../ui/AudioControls.jsx'
 import IconButton from '../ui/IconButton.jsx'
 import { PauseIcon } from '../ui/icons.jsx'
-import Announcement from './Announcement.jsx'
 import BoardFrame from './BoardFrame.jsx'
 import Countdown from './Countdown.jsx'
 import EndSplash from './EndSplash.jsx'
+import EventDock from './EventDock.jsx'
 import PauseOverlay from './PauseOverlay.jsx'
 import ScoreDisplay from './ScoreDisplay.jsx'
 import ScorePopups from './ScorePopups.jsx'
@@ -91,7 +91,7 @@ export default function GameShell({ session, game, product }) {
             <Game session={session} product={product} />
           </Suspense>
           <ScorePopups session={session} variant={game.scoring?.popup} />
-          <Announcement session={session} />
+          <EventDock session={session} variant={game.scoring?.popup} inset={game.scoring?.dockInset} />
           {status === 'ended' && <EndSplash session={session} />}
         </BoardFrame>
         {status === 'countdown' && <Countdown onDone={session.getState().start} />}

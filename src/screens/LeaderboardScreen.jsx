@@ -32,7 +32,9 @@ export default function LeaderboardScreen() {
       <div className="flex min-h-full items-center justify-center px-3 py-16 sm:px-8">
         <Panel neon className="flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
           <div className="flex flex-col gap-1">
-            <p className="arcade-text text-[11px]">High scores</p>
+            <p className="arcade-text text-[11px]">
+              <span className="glow-fill">High scores</span>
+            </p>
             <h1 className="glitch-in text-2xl font-bold tracking-tight sm:text-3xl">Leaderboard</h1>
           </div>
 
@@ -76,7 +78,7 @@ export default function LeaderboardScreen() {
                   </span>
                   <span className="flex-1 truncate font-sans font-semibold">{row.nickname}</span>
                   <span className={`font-bold text-accent tabular-nums ${index === 0 ? 'score-main text-xl' : 'text-lg'}`}>
-                    {row.score}
+                    {index === 0 ? <span className="glow-fill">{row.score}</span> : row.score}
                   </span>
                 </li>
               ))}

@@ -426,7 +426,7 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
                     won ? 'blink-arcade' : ''
                   }`}
                 >
-                  {won ? 'Jackpot' : 'JetBrains Slots'}
+                  <span className="glow-fill">{won ? 'Jackpot' : 'JetBrains Slots'}</span>
                 </span>
               </div>
 

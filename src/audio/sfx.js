@@ -20,9 +20,9 @@ const PENTATONIC = {
 
 const MARCH = [98, 92.5, 87.3, 82.4] // četiri tona marša formacije (G, F#, F, E), kao u klasičnim arkadama
 
-const fanfare = (k, steps, gap, { duty = 0.25, gain = 0.045, octave = 0 } = {}) =>
+const fanfare = (k, steps, gap, { duty = 0.25, gain = 0.045, octave = 0 } = {}, start = 0) =>
   steps.forEach((step, i) =>
-    k.tone({ freq: k.note(step, octave), type: 'pulse', duty, gain, decay: 0.12, filter: 4200 }, i * gap),
+    k.tone({ freq: k.note(step, octave), type: 'pulse', duty, gain, decay: 0.12, filter: 4200 }, start + i * gap),
   )
 
 const chord = (k, steps, at, { gain = 0.055, decay = 0.9, octave = 0 } = {}) =>
@@ -171,6 +171,16 @@ export const SOUNDS = {
   clock: (k, { urgent = false } = {}) => {
     k.tone({ freq: urgent ? 1600 : 1150, type: 'triangle', gain: urgent ? 0.12 : 0.085, decay: 0.045 })
     k.tone({ freq: urgent ? 3200 : 2300, gain: 0.018, decay: 0.02 })
+  },
+  // Dobijeno vreme: brzi tik-tak naviše i zvonce; reset tajmera (pun sat) ima dužu fanfaru.
+  timebonus: (k, { reset = false } = {}) => {
+    const ticks = reset ? 6 : 3
+    for (let i = 0; i < ticks; i++) {
+      k.tone({ freq: 1150 + i * 140, type: 'triangle', gain: 0.06, decay: 0.035 }, i * 0.045)
+    }
+    const at = ticks * 0.045
+    fanfare(k, reset ? [0, 2, 4, 7, 9] : [2, 4, 7], 0.05, { octave: 1, gain: 0.04 }, at)
+    k.tone({ freq: k.note(reset ? 10 : 7, 1), gain: 0.035, decay: 0.6, space: 0.4 }, at + (reset ? 0.25 : 0.15))
   },
   timeup: (k) => {
     const horn = { type: 'sawtooth', attack: 0.012, decay: 0.3, sustain: 0.6, release: 0.12, filter: 1600, gain: 0.07 }
