@@ -25,6 +25,12 @@ const GATE = { half: 0.47, height: 1.72, panel: 0.8, post: 0.06 }
 const LABEL = { code: 0.25, hint: 0.12 } // veličina teksta na kapiji (jedinice staze)
 const BUILD_TIME = 0.55 // s: novi red kapija se "kompajlira" na stazi (stubovi rastu, kod se ukuca)
 const POP_TIME = 0.4 // s: animacija promene klase vozila
+const MAX_DPR = 2
+const CUBE_FAR = 110 // kocke dalje od ovoga se ne crtaju (zidovi su na 18, dalje su samo tačkice)
+const SHARDS = 2 // kocka se raspada na SHARDS³ komada
+const PHONE_W = 640 // tabla uža od ovoga (ili niža od PHONE_H) dobija pregled sledećeg reda na nebu
+const PHONE_H = 500
+const CONFIG_LANES = [-1, 0, 1] // trake s leva na desno (kartice pregleda idu istim redom)
 
 /** Linije C# koda koje lebde na nebu, kao izvorni kod u pozadini editora. */
 const SKY_CODE = [
@@ -104,6 +110,9 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
   let rings = []
   let streaks = []
   let shards = [] // komadi razbijenih kocki, u koordinatama sveta (z = pređeni put)
+  // Telefon (uska ili niska tabla): kapije su čitljive tek blizu vozila, pa na nebu stoji
+  // krupan pregled sledećeg reda (ili zida kocki), poređan po trakama.
+  let phone = false
   const shattered = new Set() // kapije kroz koje je vozilo prošlo: ne crtaju se dalje
 
   /* ---------- projekcija ---------- */
@@ -400,10 +409,10 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       for (const obstacle of final.obstacles) {
         // Kocka počinje na obstacle.z, a vozilo je probija prednjim delom (FRONT).
         const z = obstacle.z - view.distance + FRONT
-        if (obstacle.resolved === 'smashed' || z > FAR || z < -4) continue
+        if (obstacle.resolved === 'smashed' || z > CUBE_FAR || z < -4) continue
         const target = next && obstacle.z === next.z && obstacle.lane === view.lane ? 1 : 0
         // Daleko se pojavljuje postepeno, a kocke pored vozila nestaju čim prođu kameru.
-        const fade = clamp01((FAR - z) / 30) * clamp01((z + 4) / 2.5)
+        const fade = clamp01((CUBE_FAR - z) / 25) * clamp01((z + 4) / 2.5)
         items.push({ z, draw: () => drawCube(ctx, P, obstacle, z, theme, { target, fade }) })
       }
     }
@@ -553,6 +562,118 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     }
   }
 
+  /* ---------- pregled sledećeg reda (telefon) ---------- */
+
+  /** Kartice sledećeg reda kapija ili sledećeg zida kocki, po trakama; null kad nema šta da se pokaže. */
+  function previewOf(view) {
+    const final = view.final
+    if (final?.kind === 'obstacles') {
+      if (final.mode !== 'drive') return null
+      const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
+      if (!next) return null
+      const cards = final.obstacles
+        .filter((o) => o.z === next.z)
+        .map((o) => ({ lane: o.lane, name: o.type.id.replace(/Exception$/, ''), hints: [`−${o.type.damage} HP`], color: theme.danger }))
+      return { title: 'catch', z: next.z - view.distance, cards, appear: 1 }
+    }
+    if (final || !view.next) return null
+    const row = view.next
+    const z = row.z - view.distance
+    if (z > FAR) return null
+    const appear = reducedMotion ? 1 : clamp01((view.elapsed - row.bornAt) / BUILD_TIME)
+    const cards = row.gates.map((gate) => ({
+      lane: gate.lane,
+      code: gate.code,
+      hints: gate.hint ? gate.hint.split(' · ') : [],
+      color: gateColor(gate),
+    }))
+    return { title: row.kind === 'fork' ? 'final' : 'next', z, cards, appear }
+  }
+
+  /**
+   * Tri kartice na nebu (levo, sredina, desno = trake): kod kapije i pregled efekta, ili
+   * izuzetak i šteta kocke. Kartica trake u kojoj je vozilo je istaknuta. Bez sjaja
+   * (shadowBlur), da ne košta na telefonu.
+   */
+  function drawPreview(view) {
+    const preview = previewOf(view)
+    if (!preview) return
+    const portrait = width < height
+    // HUD završne faze (gore levo): uspravno kartice idu ispod njega, položeno desno od njega.
+    const hud = view.final ? Math.max(0.75, Math.min(1.2, width / 900)) : 0
+    const left = !portrait && hud ? 236 * hud + 8 : 10
+    const gap = 8
+    const cardW = Math.min(170, (width - left - 10 - gap * 2) / 3)
+    // Iznad kartica je red sa naslovom. Nisko nebo (telefon položeno): kartica je kod u jednom
+    // redu i efekat u jednom redu, da ne pokrije stazu.
+    const top = (portrait && hud ? 16 * hud + 14 * hud * 1.4 + 18 * hud * 3 + 12 : 8) + 16
+    const flat = horizon - top < 120
+    const hintSize = flat ? 11 : Math.min(13, Math.max(10, cardW * 0.095))
+    const codeSize = flat ? 15 : Math.min(22, cardW * 0.15)
+    const codeH = codeSize * (flat ? 1.25 : 2.25)
+    const hintRows = flat ? 1 : 2
+    const cardH = codeH + hintSize * 1.25 * hintRows + 14
+    const total = cardW * 3 + gap * 2
+    const x0 = Math.max(left, (width - total) / 2)
+    const y = Math.max(top, Math.min(horizon - cardH - 10, horizon * 0.42 - cardH / 2))
+    const near = clamp01(preview.z / 3) // tik pred kapijom kartice blede (kapija je tada krupna)
+    const alphaAll = preview.appear * (0.35 + 0.65 * near)
+    if (alphaAll <= 0) return
+
+    ctx.save()
+    ctx.globalAlpha = alphaAll
+    // Naslov: šta je sledeće i koliko je daleko.
+    const label = { next: '// sledeći red', final: '// završna faza', catch: '// sledeći zid' }[preview.title]
+    drawText(ctx, label, x0, y - 7, 11, { weight: 500, align: 'left', baseline: 'bottom', color: theme.muted })
+    drawText(ctx, `${Math.max(0, Math.round(preview.z))} m`, x0 + total, y - 7, 11, {
+      weight: 600,
+      align: 'right',
+      baseline: 'bottom',
+      color: theme.accent,
+    })
+
+    for (const card of preview.cards) {
+      const i = CONFIG_LANES.indexOf(card.lane)
+      const x = x0 + i * (cardW + gap)
+      const active = card.lane === view.lane
+      ctx.beginPath()
+      ctx.roundRect(x, y, cardW, cardH, 8)
+      ctx.fillStyle = alpha(active ? theme.raised : theme.panel, 0.92)
+      ctx.fill()
+      ctx.lineWidth = active ? 2 : 1
+      ctx.strokeStyle = active ? card.color : alpha(card.color, 0.4)
+      ctx.stroke()
+
+      const maxWidth = cardW - 12
+      const cx = x + cardW / 2
+      // Gornji deo kartice: kod (jedan ili dva reda) ili ime izuzetka, centrirano u visini.
+      if (card.code && flat) {
+        drawText(ctx, card.code, cx, y + 8 + codeH / 2, codeSize, { code: true, maxWidth })
+      } else if (card.code) {
+        const lines = codeLines(card.code, codeSize, maxWidth)
+        const linesH = lines.reduce((sum, line) => sum + line.size * 1.1, 0)
+        let cy = y + 8 + (codeH - linesH) / 2
+        for (const line of lines) {
+          drawText(ctx, line.text, cx, cy + line.size * 0.55, line.size, { code: true })
+          cy += line.size * 1.1
+        }
+      } else {
+        const size = fitSize(ctx, card.name, codeSize * 0.8, maxWidth, 700)
+        drawText(ctx, card.name, cx, y + 8 + codeH / 2, size, { weight: 700, color: '#ffd7dc' })
+      }
+      let ty = y + 8 + codeH + 2
+      for (const hint of flat ? [card.hints.join(' · ')] : card.hints) {
+        drawText(ctx, hint, cx, ty + hintSize * 0.6, hintSize, {
+          weight: card.code ? 500 : 700,
+          color: card.code ? (active ? theme.fg : theme.muted) : card.color,
+          maxWidth,
+        })
+        ty += hintSize * 1.25
+      }
+    }
+    ctx.restore()
+  }
+
   /** Sredina vozila na ekranu (za efekte) i broj piksela po jedinici na njegovoj dubini. */
   function carPoint(view) {
     const depth = depthOf(FRONT - view.look.length / 2)
@@ -570,13 +691,15 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     resize(w, h) {
       width = w
       height = h
-      dpr = window.devicePixelRatio || 1
+      // Telefoni imaju gustinu 3: dupla gustina je dovoljno oštra, a crta se 2,25x manje piksela.
+      dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1)
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
       // Staza (3 trake + ivice) mora stati u širinu, a zadnji deo vozila stoji na ~88% visine.
       f = CAM_BACK * Math.min(h * 0.3, w * 0.26)
+      phone = w < PHONE_W || h < PHONE_H
       horizon = h * 0.88 - (CAM_H * f) / depthOf(-1.1)
     },
 
@@ -660,7 +783,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
      * u stranu, pa padnu na stazu i ostanu iza vozila. Ekran kratko bljesne crveno.
      */
     smash(view, obstacle) {
-      const n = reducedMotion ? 2 : lite ? 2 : 3
+      const n = SHARDS
       const piece = CUBE / n
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
@@ -676,14 +799,14 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
               vz: view.speed * (1.05 + Math.random() * 0.35),
               size: piece * (0.45 + Math.random() * 0.3),
               tone: -0.6 + Math.random() * 0.5,
-              life: 1.6 + Math.random() * 0.6,
+              life: 1 + Math.random() * 0.4,
             })
           }
         }
       }
       const { x, y, s } = carPoint(view)
       rings.push({ x, y: y - 0.2 * s, w: 0.9 * s, h: 0.7 * s, age: 0, life: 0.4, spread: 1.3, color: theme.danger })
-      burst(x, y - 0.3 * s, [theme.danger, '#ffd7dc', '#ffffff'], 18)
+      burst(x, y - 0.3 * s, [theme.danger, '#ffd7dc', '#ffffff'], 12)
       flashColor = theme.danger
       flash = reducedMotion ? 0 : 0.7
     },
@@ -729,6 +852,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       updateShards(dt)
       drawTrack(view)
       drawEffects(dt)
+      if (phone) drawPreview(view)
       drawFinalHud(ctx, view, theme, width)
     },
   }

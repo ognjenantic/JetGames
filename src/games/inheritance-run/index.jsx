@@ -75,12 +75,12 @@ export default function InheritanceRun({ session, product }) {
     function apply(events) {
       if (events.length === 0) return
       const { addScore, popup, setCombo, setSummary, end, announce, fx } = session.getState()
-      const overCar = () => {
+      const overCar = (height = 1.3) => {
         const view = run.view()
-        return renderer.clientPoint(view.x, 0, view.y + 1.3)
+        return renderer.clientPoint(view.x, 0, view.y + height)
       }
       // Svaki poen ide kroz knjigu (pregled na rezultatu), pa u skor sesije (oznaka u igri).
-      const award = (category, points, sub) => addScore(ledger.add(category, points), `+${points}`, { at: overCar(), sub })
+      const award = (category, points, sub, at = overCar()) => addScore(ledger.add(category, points), `+${points}`, { at, sub })
       for (const event of events) {
         switch (event.type) {
           case 'steer':
@@ -147,7 +147,9 @@ export default function InheritanceRun({ session, product }) {
           }
           case 'smash': {
             smashed++
-            award('final', smashPoints(multiplier, S), `catch (${event.obstacle.type.id}) · −${event.damage} HP`)
+            // Oznaka na visini vozila, a ne iznad njega: iznad je sledeći zid, koji se baš tada bira.
+            const name = event.obstacle.type.id.replace(/Exception$/, '')
+            award('final', smashPoints(multiplier, S), `catch ${name} · −${event.damage} HP`, overCar(0.35))
             renderer.smash(run.view(), event.obstacle)
             fx('shake', { tone: 'danger', strength: 3 + event.damage })
             sfx.play('smash', { step: smashed, damage: event.damage })

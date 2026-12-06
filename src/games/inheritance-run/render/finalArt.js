@@ -132,8 +132,12 @@ export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = 
   const face = shade(theme.danger, -0.55 + heat * 0.25)
   ctx.save()
   ctx.globalAlpha = fade
-  ctx.shadowColor = theme.danger
-  ctx.shadowBlur = 6 + target * 22
+  // Sjaj (shadowBlur) samo na kocki koju će vozilo probiti: na ostalim (~20 u kadru, po
+  // 3 strane i ivica) je najskuplji deo crtanja i obara frejmove na telefonu.
+  if (target) {
+    ctx.shadowColor = theme.danger
+    ctx.shadowBlur = 24
+  }
   const quad = box(ctx, v, { x0: -half, x1: half, y0: 0, y1: CUBE, z0: 0, z1: CUBE }, {
     rear: [face, alpha(theme.danger, 0.12 + target * 0.18)],
     top: shade(theme.danger, -0.25 + heat * 0.2),
@@ -143,11 +147,15 @@ export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = 
   })
   ctx.shadowBlur = 0
 
-  // Ime izuzetka u dva reda ("NullReference" / "Exception") i šteta.
+  // Ime izuzetka u dva reda (daleka kocka je presitna za čitanje: samo telo). ("NullReference" / "Exception") i šteta.
   const w = quad.br[0] - quad.bl[0]
   const cx = (quad.bl[0] + quad.br[0]) / 2
   const top = quad.tl[1]
   const size = w * 0.2
+  if (size < 4) {
+    ctx.restore()
+    return
+  }
   drawText(ctx, obstacle.type.id.replace(/Exception$/, ''), cx, top + w * 0.3, size, { weight: 700, color: '#ffd7dc', maxWidth: w * 0.88 })
   drawText(ctx, 'Exception', cx, top + w * 0.48, size * 0.7, { weight: 500, color: alpha(theme.fg, 0.6), maxWidth: w * 0.8 })
   drawText(ctx, `−${obstacle.type.damage} HP`, cx, top + w * 0.76, size * 1.15, { weight: 700, color: target ? '#ffffff' : '#ff9aa6', maxWidth: w * 0.8 })

@@ -68,6 +68,9 @@ const PLAYER_H = spriteRows('player') * PLAYER_PX
 const SHOT = { w: 4, h: 18, speed: 920 }
 const COOLDOWN = 0.3
 const RAPID_COOLDOWN = 0.14
+// Uspravna tabla (telefon) ima uzanu formaciju koju prst stalno gađa, pa se tamo puca sporije.
+const PORTRAIT_COOLDOWN = 0.38
+const PORTRAIT_RAPID_COOLDOWN = 0.18
 const MAX_SHOTS = 2
 // Kratak tap na pucanje se pamti ovoliko sekundi: ne gubi se ni kad je pritisnut i pušten
 // između dva frejma, ni kad stigne malo pre kraja cooldown-a.
@@ -81,6 +84,8 @@ const SPREAD_VX = 230
 const WARN_TIME = 0.75 // najava pre nego što izuzetak iz oluje padne
 
 const ROW_KINDS = ['dimm', 'cup', 'cup', 'chip', 'chip']
+// Uspravna tabla koristi dodatnu visinu za još redova (6 kolona je samo 30 objekata).
+const TALL_ROW_KINDS = ['dimm', 'dimm', 'cup', 'cup', 'cup', 'chip', 'chip']
 const GAP_Y = 46
 const EDGE = 20
 const DROP = 14
@@ -110,8 +115,10 @@ const PORTRAIT = { width: 520, minHeight: 600, maxHeight: 920 }
  * Položena tabla: 960x600, formacija od 10 kolona, 4 bunkera.
  * Uspravna tabla (telefon): širina 520, visina prati oblik table (600–920), formacija od 6 kolona,
  * 3 bunkera; tako je svet skaliran skoro duplo krupnije nego 960x600 u uskoj traci.
+ * Dodatna visina daje do 2 reda više (do 7 redova, 2 reda dimm), a kolektor puca sporije,
+ * da talas ne bude gotov za nekoliko sekundi.
  * Brod, bunkeri i OOM linija su vezani za dno, a formacija i tanjir se spuštaju za deo dodatne
- * visine, da razmak do broda ne bude prevelik.
+ * visine (umanjeno za dodatne redove, pa donji red stoji kao i ranije), da razmak do broda ne bude prevelik.
  */
 export function createWorld(boxW, boxH) {
   const portrait = boxW > 0 && boxH > boxW * 1.15
@@ -121,19 +128,25 @@ export function createWorld(boxW, boxH) {
     : 600
   const extra = height - 600
   const playerY = height - 60
+  const extraRows = portrait ? clamp(Math.floor(extra / 120), 0, 2) : 0
+  const rowKinds = extraRows ? TALL_ROW_KINDS.slice(2 - extraRows) : ROW_KINDS
+  const formationY = 72 + Math.round(extra * 0.55) - extraRows * GAP_Y
   return {
     portrait,
     width,
     height,
     cols: portrait ? 6 : 10,
+    rowKinds,
+    cooldown: portrait ? PORTRAIT_COOLDOWN : COOLDOWN,
+    rapidCooldown: portrait ? PORTRAIT_RAPID_COOLDOWN : RAPID_COOLDOWN,
     gapX: portrait ? 58 : 64,
     bunkers: portrait ? 3 : 4,
     playerY,
     groundY: height - 28,
     oomY: playerY - 34, // donja ivica formacije ne sme da pređe ovu liniju
     bunkerY: height - 172,
-    formationY: 72 + Math.round(extra * 0.55),
-    ufoY: 34 + Math.round(extra * 0.3),
+    formationY,
+    ufoY: Math.min(34 + Math.round(extra * 0.3), formationY - 38),
   }
 }
 
@@ -220,7 +233,7 @@ export function createEngine(world = createWorld(960, 600)) {
     invaders = []
     const startY = world.formationY + Math.min(wave - 1, 4) * 18
     const x0 = (WORLD_W - (COLS - 1) * GAP_X) / 2
-    ROW_KINDS.forEach((kind, row) => {
+    world.rowKinds.forEach((kind, row) => {
       for (let col = 0; col < COLS; col++) {
         invaders.push({
           id: nextId++,
@@ -328,7 +341,7 @@ export function createEngine(world = createWorld(960, 600)) {
       shots.push({ x: player.x + dx, y: nose, vx, pierce, hits: pierce ? new Set() : null, scored: false })
     }
     stats.shots += salvo.length
-    cooldown = powers.rapid > 0 ? RAPID_COOLDOWN : COOLDOWN
+    cooldown = powers.rapid > 0 ? world.rapidCooldown : world.cooldown
     player.flash = 0.08
     events.push({ type: 'shoot' })
   }

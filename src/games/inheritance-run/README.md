@@ -8,8 +8,8 @@ koje vozilo probija; skretanjem se bira koja kocka).
 
 Statistike su četiri (Speed, Armor, Mass, Fuel), plus izvedena LaunchPower i Durability.
 Metode su četiri (SpeedUp, Turbo, AddArmor, Refuel). Raspored: 3 reda nasleđivanja i
-2 reda metoda na nasumičnim mestima (`config.track.rows`); slobodne trake u redu
-nasleđivanja su nasumične metode.
+nasumično 0 ili 1 red metoda na nasumičnom mestu (`config.track.rows.method` je [min, max]);
+slobodne trake u redu nasleđivanja su nasumične metode.
 
 ## Struktura
 

@@ -19,10 +19,10 @@ export const CONFIG = {
     firstRow: 60, // na kojoj udaljenosti od starta je prvi red kapija
     rowSpacing: 66, // razmak između dva reda kapija (sledeći red se pojavi tek posle izbora)
     runOut: 40, // od poslednjeg reda do cilja
-    // Broj redova po vrsti. Prvi red je uvek nasleđivanje, a redovi metoda se svake
-    // partije ubacuju na nasumična mesta (gatePhase.js). Red nasleđivanja koji nije moguć
-    // (klasa je sealed ili list stabla) postaje red metoda.
-    rows: { inheritance: 3, method: 2 },
+    // Broj redova po vrsti. Prvi red je uvek nasleđivanje, a redova metoda ima nasumično
+    // [min, max] po partiji i ubacuju se na nasumična mesta (gatePhase.js). Red nasleđivanja
+    // koji nije moguć (klasa je sealed ili list stabla) postaje red metoda.
+    rows: { inheritance: 3, method: [0, 1] },
     // Kad trenutna klasa sama override-uje neku metodu, red metoda sa ovom verovatnoćom nudi
     // par `override X()` / `base.X()` (+ jednu drugu metodu).
     overridePairChance: 0.65,

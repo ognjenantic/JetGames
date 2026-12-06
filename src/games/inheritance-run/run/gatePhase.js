@@ -5,12 +5,15 @@ import { recommendPhase } from './phaseManager.js'
 
 /**
  * Raspored redova za jednu partiju: prvi je uvek nasleđivanje, a redovi metoda
- * (config.track.rows.method) se ubacuju na nasumična mesta posle njega.
+ * (nasumičan broj iz config.track.rows.method = [min, max]) se ubacuju na nasumična
+ * mesta posle njega.
  */
 export function createSchedule(config) {
   const { inheritance, method } = config.track.rows
+  const [min, max] = method
+  const count = min + Math.floor(Math.random() * (max - min + 1))
   const schedule = Array.from({ length: inheritance }, () => 'inheritance')
-  for (let i = 0; i < method; i++) {
+  for (let i = 0; i < count; i++) {
     const at = 1 + Math.floor(Math.random() * schedule.length)
     schedule.splice(at, 0, 'method')
   }
