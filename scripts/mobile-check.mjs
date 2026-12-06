@@ -66,6 +66,11 @@ async function main() {
       const shot = (name) => page.screenshot(join(OUT, `${device.name}-${name}.png`))
 
       await shot('menu')
+      // Popup za izbor igre (ikonica džojpada u gornjoj traci menija).
+      await page.eval(`document.querySelector('[aria-label="Izaberi igru"]').click()`)
+      await sleep(500)
+      await shot('picker')
+      await page.eval(`document.querySelector('[aria-label="Izaberi igru"]').click()`)
       const products = only ? [only] : PRODUCTS
       await page.eval(store(`selectProduct('${products[0]}')`))
       await sleep(900)

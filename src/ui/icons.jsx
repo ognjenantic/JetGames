@@ -105,3 +105,14 @@ export function QrIcon(props) {
     </svg>
   )
 }
+
+/** Džojpad: izbor igre (brzo pokretanje bez bubnja). */
+export function GamepadIcon(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4.5 4.5h7a3 3 0 0 1 3 3.2l-.3 3.3a1.8 1.8 0 0 1-3.2 1L9.5 10h-3L5 12a1.8 1.8 0 0 1-3.2-1l-.3-3.3a3 3 0 0 1 3-3.2z" />
+      <path d="M5 6.8v2M4 7.8h2" />
+      <path d="M10.5 7h0M12 8.5h0" strokeWidth={1.8} />
+    </svg>
+  )
+}

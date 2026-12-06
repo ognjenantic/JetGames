@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
-import QuickMenu from '../features/dev/QuickMenu.jsx'
 import { topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
+import GamePicker from '../features/quick-play/GamePicker.jsx'
 import TripleReel from '../features/slot/TripleReel.jsx'
 import SlotReel from '../features/slot/SlotReel.jsx'
 import AudioControls from '../ui/AudioControls.jsx'
@@ -39,17 +39,16 @@ export default function MenuScreen() {
 
   return (
     <div className="relative h-full animate-screen-in overflow-x-hidden overflow-y-auto">
-      {import.meta.env.DEV && <QuickMenu />}
-
       {/*
         Raspored je kolona: gornja traka (HI-SCORE, zvuk, leaderboard), sadržaj i donja traka (efekti).
         Trake su u toku stranice, ne preko nje, pa se ni na jednom ekranu ne preklapaju sa logom,
         bubnjem ili SPIN dugmetom; ako sve ne stane, ekran se skroluje.
         Sadržaj: uspravno naslov iznad bubnja; nizak ekran (telefon položeno) naslov levo, bubanj desno.
         Bubanj se smanjuje sa visinom ekrana (.slot-fit).
+        Desktop (miš, od lg): trake lebde u uglovima, pa sadržaj ima celu visinu i bubanj je veći.
       */}
       <div className="flex min-h-full flex-col">
-        <div className="flex items-start justify-between gap-3 p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-3 p-3 sm:p-4 lg:pointer-fine:pointer-events-none lg:pointer-fine:absolute lg:pointer-fine:inset-x-0 lg:pointer-fine:top-0 lg:pointer-fine:z-20 *:pointer-events-auto">
           {/* HI-SCORE kao na arkadnom kabinetu: najbolji ukupni rezultat. */}
           {leader ? (
             <div className="flex items-baseline gap-2 rounded-lg border border-line-strong bg-panel/70 px-2.5 py-1.5 font-mono text-xs sm:gap-3 sm:px-3">
@@ -64,6 +63,8 @@ export default function MenuScreen() {
           )}
           <div className="flex items-center gap-0.5">
             <AudioControls />
+            {/* Izbor igre za testiranje: odmah pokreće igru, bez bubnja i bannera (i u produkciji). */}
+            <GamePicker />
             {/* QR kod ka sajtu je na svom ekranu (skeniraj sa kabineta i igraj na telefonu). */}
             <IconButton
               label="Igraj na telefonu"
@@ -124,7 +125,7 @@ export default function MenuScreen() {
           <PressSpace className="hidden tall:pointer-fine:flex" />
         </div>
 
-        <div className="flex justify-end p-3 sm:p-4">
+        <div className="flex justify-end p-3 sm:p-4 lg:pointer-fine:absolute lg:pointer-fine:right-0 lg:pointer-fine:bottom-0 lg:pointer-fine:z-20">
           <GraphicsToggle />
         </div>
       </div>

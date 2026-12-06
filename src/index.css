@@ -727,6 +727,40 @@ body {
     zoom: 0.7;
   }
 }
+/*
+ * Desktop (miš, od lg): trake menija lebde u uglovima, pa bubanj ima skoro celu visinu.
+ * Pun je od 720 px visine prozora, na visokim ekranima veći, a ispod se smanjuje blaže nego na telefonu.
+ */
+@media (pointer: fine) and (min-width: 1024px) {
+  .slot-fit {
+    zoom: 1;
+  }
+}
+@media (pointer: fine) and (min-width: 1024px) and (min-height: 950px) {
+  .slot-fit {
+    zoom: 1.2;
+  }
+}
+@media (pointer: fine) and (min-width: 1024px) and (min-height: 1040px) {
+  .slot-fit {
+    zoom: 1.35;
+  }
+}
+@media (pointer: fine) and (min-width: 1024px) and (max-height: 719px) {
+  .slot-fit {
+    zoom: 0.86;
+  }
+}
+@media (pointer: fine) and (min-width: 1024px) and (max-height: 619px) {
+  .slot-fit {
+    zoom: 0.72;
+  }
+}
+@media (pointer: fine) and (min-width: 1024px) and (max-height: 459px) {
+  .slot-fit {
+    zoom: 0.58;
+  }
+}
 
 body {
   background: var(--color-ink);
