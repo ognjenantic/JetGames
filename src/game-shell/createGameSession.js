@@ -158,12 +158,15 @@ export function createGameSession({ duration = GAME_DURATION, onEnd, dock = 'top
      * Iskakuća oznaka. tone: 'accent' (boja proizvoda) ili 'danger' (crveno).
      * options: points (veličina), at ({ x, y } u koordinatama prozora; bez toga u doku uz ivicu table),
      * variant (stil igre, npr. 'grade-perfect', 'pixel', 'terminal'), sub (manji drugi red),
-     * icon (sličica posle teksta, iste visine kao cifre: 'heart' za izgubljen život).
+     * icon (sličica posle teksta, iste visine kao cifre: 'heart' za izgubljen život),
+     * anchor (uz `at`: 'left' = leva ivica oznake je u tački i oznaka ide desno, 'right' obrnuto;
+     * vrh oznake je tada u tački, a oznaka se ne pomera u stranu; npr. pored tornja, da ne pređe preko njega),
+     * slot (nova oznaka sa istim slot-om odmah sklanja prethodnu, da se ne slažu jedna preko druge).
      */
     popup: (text, tone = 'accent', options = {}) => {
-      const { points = null, at = null, variant = null, sub = null, icon = null } = options
+      const { points = null, at = null, variant = null, sub = null, icon = null, anchor = null, slot = null } = options
       let place
-      if (at) place = { client: true, x: at.x, y: at.y }
+      if (at) place = { client: true, x: at.x, y: at.y, anchor }
       else {
         lastSlot = dockSlot(lastSlot, Date.now())
         place = { dock: get().dockEdge, row: lastSlot.row, x: lastSlot.x }
@@ -178,10 +181,14 @@ export function createGameSession({ duration = GAME_DURATION, onEnd, dock = 'top
         size: popupSize(points),
         burst: points >= 100,
         rotate: rand([-4, 4]),
-        drift: rand([-28, 28]),
+        drift: anchor ? 0 : rand([-28, 28]),
+        slot,
         ...place,
       }
-      set((state) => ({ popups: [...state.popups.slice(1 - MAX_POPUPS), popup] }))
+      set((state) => {
+        const kept = slot ? state.popups.filter((other) => other.slot !== slot) : state.popups
+        return { popups: [...kept.slice(1 - MAX_POPUPS), popup] }
+      })
     },
 
     dismissPopup: (id) =>

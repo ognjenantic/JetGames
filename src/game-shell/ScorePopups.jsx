@@ -48,10 +48,23 @@ export function Popup({ popup, layerRef = null, y = popup.y, session, variant, m
     if (popup.client) {
       if (!layerRef?.current) return
       const rect = layerRef.current.getBoundingClientRect()
-      const x = Math.min(Math.max(popup.x - rect.left, 60), rect.width - 60)
-      const top = Math.min(Math.max(popup.y - rect.top, 30), rect.height - 20)
+      let x = popup.x - rect.left
+      let y = popup.y - rect.top
+      if (popup.anchor) {
+        // Ivica oznake (a ne sredina) je u tački, vrh oznake takođe; cela oznaka ostaje u sloju.
+        const box = el.lastElementChild
+        const w = box?.offsetWidth ?? 0
+        const h = box?.offsetHeight ?? 0
+        x += popup.anchor === 'left' ? w / 2 : -w / 2
+        y += h / 2
+        x = Math.min(Math.max(x, w / 2 + DOCK_EDGE_GAP), rect.width - w / 2 - DOCK_EDGE_GAP)
+        y = Math.min(Math.max(y, h / 2), rect.height - h / 2)
+      } else {
+        x = Math.min(Math.max(x, 60), rect.width - 60)
+        y = Math.min(Math.max(y, 30), rect.height - 20)
+      }
       el.style.left = `${x}px`
-      el.style.top = `${top}px`
+      el.style.top = `${y}px`
       return
     }
     const width = el.parentElement?.clientWidth ?? 0
@@ -73,6 +86,8 @@ export function Popup({ popup, layerRef = null, y = popup.y, session, variant, m
         '--popup-rotate': `${popup.rotate}deg`,
         '--popup-drift': `${popup.drift}px`,
         '--popup-size': Math.min(popup.size, maxSize),
+        // Oznaka uz tačno mesto (pored tornja) se na kraju samo malo podigne, da ne pređe na igru.
+        ...(popup.anchor && { '--popup-rise': '10px' }),
       }}
     >
       {popup.burst &&
@@ -87,6 +102,8 @@ export function Popup({ popup, layerRef = null, y = popup.y, session, variant, m
       <span
         onAnimationEnd={(event) => event.target === event.currentTarget && session.getState().dismissPopup(popup.id)}
         className={`score-popup ${tone} ${variant ? `score-popup-${variant}` : ''}`}
+        // Uz `anchor` oznaka raste od ivice uz tačku, pa ni udarac (scale) ne prelazi preko igre.
+        style={popup.anchor ? { transformOrigin: `${popup.anchor} top` } : undefined}
       >
         <span className="glow-fill">
           {popup.text}
