@@ -6,7 +6,7 @@ import { createRenderer, readTheme } from './render/renderer.js'
 import { CODE_COLORS } from './render/syntax.js'
 import { attachInput } from './run/input.js'
 import { createRunController } from './run/runController.js'
-import { createLedger, dodgePoints, inheritPoints, speedFactor } from './scoring/score.js'
+import { createLedger, dodgePoints, inheritPoints } from './scoring/score.js'
 import { pickupColor } from './render/finalArt.js'
 import CodePanel from './ui/CodePanel.jsx'
 import { describeChange } from './vehicles/codegen.js'
@@ -66,12 +66,13 @@ export default function InheritanceRun({ session, product }) {
 
     function apply(events) {
       if (events.length === 0) return
-      const { addScore, popup, setCombo, setSummary, end, announce, fx } = session.getState()
+      const { addScore, popup, setCombo, setSummary, end, fx } = session.getState()
       const overCar = (height = 1.3) => {
         const view = run.view()
         return renderer.clientPoint(view.x, 0, view.y + height)
       }
-      // Svaki poen ide kroz knjigu (pregled na rezultatu), pa u skor sesije (oznaka u igri).
+      // Svaki poen ide kroz knjigu (pregled na rezultatu), pa u skor sesije. Oznake iskaču samo za
+      // kapije (klasa ili metoda) i za lečenje; staza inače ne piše ništa preko table, da se vidi put.
       const award = (category, points, sub, at = overCar()) => addScore(ledger.add(category, points), `+${points}`, { at, sub })
       for (const event of events) {
         switch (event.type) {
@@ -101,46 +102,35 @@ export default function InheritanceRun({ session, product }) {
             break
           }
           case 'course':
-            announce('RUN', `izbegavaj izuzetke · HP ${event.hp}`)
             fx('edge')
             sfx.play('course')
             setCombo(0, { multiplier: 1, progress: 0 })
             break
           case 'dodge': {
             const points = dodgePoints(event, S)
-            const sub = [`clean ×${event.streak}`, `speed x${speedFactor(event.speed, S)}`, event.double && '2x'].filter(Boolean)
-            award('dodge', points, sub.join(' · '), overCar(0.35))
+            addScore(ledger.add('dodge', points))
             const steps = CONFIG.final.course.streakStep
             setCombo(event.streak, {
               multiplier: event.multiplier,
               progress: event.multiplier >= CONFIG.final.course.streakMax ? 1 : (event.streak % steps) / steps,
             })
-            if (event.up) announce(`x${event.multiplier}`, `${event.streak} čistih prolaza zaredom`)
             renderer.dodge(run.view(), event.up)
             sfx.play('dodge', { step: event.streak })
             break
           }
           case 'pickup': {
             const { pickup } = event
-            popup(pickup.code, 'accent', { at: overCar(0.35), variant: 'terminal', sub: pickup.hint })
+            if (pickup.hp) popup(`+${pickup.hp} HP`, 'accent', { at: overCar(0.35), variant: 'terminal', sub: pickup.code })
             renderer.pickup(run.view(), pickupColor(pickup))
             sfx.play(pickup.id === 'shield' ? 'shield' : pickup.id === 'heal' ? 'pickup' : 'powerup')
             break
           }
           case 'blocked':
-            popup('catch', 'accent', {
-              at: overCar(0.35),
-              variant: 'terminal',
-              sub: `${event.obstacle.type.id.replace(/Exception$/, '')} uhvaćen · try { }`,
-            })
             renderer.pickup(run.view(), pickupColor({ id: 'shield' }))
             sfx.play('catch')
             break
           case 'smash': {
             smashed++
-            // Oznaka na visini vozila, a ne iznad njega: iznad je sledeći zid, koji se baš tada bira.
-            const name = event.obstacle.type.id.replace(/Exception$/, '')
-            popup(`throw ${name}`, 'danger', { at: overCar(0.35), variant: 'terminal', sub: `−${event.damage} HP` })
             setCombo(0, { multiplier: 1, progress: 0 })
             renderer.smash(run.view(), event.obstacle)
             fx('shake', { tone: 'danger', strength: 3 + event.damage })
@@ -148,7 +138,6 @@ export default function InheritanceRun({ session, product }) {
             break
           }
           case 'wreck':
-            announce('UNHANDLED', 'vozilo je uništeno', 'danger')
             renderer.wreck(run.view())
             sfx.play('explode', { big: true })
             break
