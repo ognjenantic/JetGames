@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { EVENTS, POWERS, POWER_TIME, START_LIVES, comboMultiplier, createEngine } from './engine.js'
+import { EVENTS, POWERS, POWER_TIME, START_LIVES, comboMultiplier, createEngine, createWorld } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
 import { HeartIcon } from '../../ui/icons.jsx'
 
@@ -32,9 +32,12 @@ export default function GarbageCollector({ session, product }) {
   const [hud, setHud] = useState({ lives: START_LIVES, wave: 1, heap: 1, shield: false, powers: [] })
 
   useEffect(() => {
-    const engine = createEngine()
+    // Uspravna tabla (telefon) dobija uži i viši svet sa manje kolona, da objekti ne budu sitni.
+    const rect = boxRef.current.getBoundingClientRect()
+    const world = createWorld(rect.width, rect.height)
+    const engine = createEngine(world)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), { reducedMotion })
+    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), { reducedMotion, world })
     let frame
     let last = performance.now()
     let deathTimer
@@ -109,7 +112,7 @@ export default function GarbageCollector({ session, product }) {
             break
           case 'fullgc':
             addScore(event.points, `Full GC +${event.points}`)
-            renderer.shockwave(480, 540)
+            renderer.shockwave(world.width / 2, world.playerY)
             renderer.shake(14)
             for (const kill of event.kills) renderer.kill(kill.x, kill.y, kill.kind)
             sfx.play('fullgc')

@@ -11,7 +11,7 @@ const RESULTS_MUSIC_DELAY = 1.8 // s: prvo se čuje zvuk kraja partije i nabraja
  */
 export function useSoundtrack(screen, gameId) {
   useEffect(() => {
-    if (screen === SCREEN.MENU || screen === SCREEN.LEADERBOARD || !gameId) music.play('lobby', { intensity: 1 })
+    if (screen === SCREEN.MENU || screen === SCREEN.LEADERBOARD || screen === SCREEN.SHARE || !gameId) music.play('lobby', { intensity: 1 })
     else if (screen === SCREEN.RESULTS) music.play(gameId, { intensity: 0, delay: RESULTS_MUSIC_DELAY })
     else music.play(gameId, { intensity: 0 })
   }, [screen, gameId])

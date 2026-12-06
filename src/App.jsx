@@ -8,6 +8,7 @@ import GameScreen from './screens/GameScreen.jsx'
 import LeaderboardScreen from './screens/LeaderboardScreen.jsx'
 import MenuScreen from './screens/MenuScreen.jsx'
 import ResultsScreen from './screens/ResultsScreen.jsx'
+import ShareScreen from './screens/ShareScreen.jsx'
 import ArcadeBackdrop from './ui/ArcadeBackdrop.jsx'
 import AudioControls from './ui/AudioControls.jsx'
 import GraphicsToggle from './ui/GraphicsToggle.jsx'
@@ -34,6 +35,7 @@ export default function App() {
         {screen === SCREEN.GAME && <GameScreen key={run} product={product} game={game} />}
         {screen === SCREEN.RESULTS && <ResultsScreen product={product} game={game} result={result} />}
         {screen === SCREEN.LEADERBOARD && <LeaderboardScreen />}
+        {screen === SCREEN.SHARE && <ShareScreen />}
         <span aria-hidden="true" className="screen-flash screen-flash-soft" />
       </div>
       {/* Meni i igra imaju prekidače zvuka u svom toolbar-u; ostali ekrani ovde, u uglu. */}

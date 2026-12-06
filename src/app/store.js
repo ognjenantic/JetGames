@@ -7,7 +7,8 @@ import { create } from 'zustand'
  *     ^                        |                                          |
  *     +--------goToMenu--------+------------------------------------------+
  *
- * 'leaderboard' je dostupan iz menija i sa ekrana rezultata. Iz igre se izlazi u meni preko pauze.
+ * 'leaderboard' je dostupan iz menija i sa ekrana rezultata, 'share' (QR kod ka sajtu) iz menija.
+ * Iz igre se izlazi u meni preko pauze.
  */
 export const SCREEN = {
   MENU: 'menu',
@@ -15,6 +16,7 @@ export const SCREEN = {
   GAME: 'game',
   RESULTS: 'results',
   LEADERBOARD: 'leaderboard',
+  SHARE: 'share',
 }
 
 export const useAppStore = create((set) => ({
@@ -32,4 +34,5 @@ export const useAppStore = create((set) => ({
   finishGame: (result) => set({ result, screen: SCREEN.RESULTS }),
   goToMenu: () => set({ screen: SCREEN.MENU }),
   openLeaderboard: () => set({ screen: SCREEN.LEADERBOARD }),
+  openShare: () => set({ screen: SCREEN.SHARE }),
 }))

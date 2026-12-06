@@ -1,5 +1,5 @@
 /*
- * Provera na telefonu: snimci menija, bannera, svake igre, rezultata i leaderboarda u tri veličine
+ * Provera na telefonu: snimci menija, bannera, svake igre, rezultata, leaderboarda i QR ekrana u tri veličine
  * telefona (uspravno, položeno, mali ekran), sa emulacijom dodira. Bez dodatnih paketa: pokreće
  * lokalni Chrome u headless režimu i upravlja njime preko DevTools protokola.
  *
@@ -82,6 +82,9 @@ async function main() {
         await page.eval(store('openLeaderboard()'))
         await sleep(900)
         await shot('leaderboard')
+        await page.eval(store('openShare()'))
+        await sleep(900)
+        await shot('share')
       }
       await page.close()
     }

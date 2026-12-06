@@ -1,24 +1,10 @@
-import {
-  BUNKER,
-  GROUND_Y,
-  INTRO,
-  OOM_Y,
-  PLAYER_PX,
-  PICKUP,
-  PLAYER_Y,
-  POWERS,
-  PX,
-  UFO_PX,
-  WAVE_PAUSE,
-  WORLD_H,
-  WORLD_W,
-} from './engine.js'
+import { BUNKER, INTRO, PICKUP, PLAYER_PX, POWERS, PX, UFO_PX, WAVE_PAUSE, createWorld } from './engine.js'
 import { SPRITES } from './sprites.js'
 
 /*
  * Crtanje Garbage Collector-a na canvas. Samo čita engine.view(), ne menja stanje igre.
  *
- * Svet (WORLD_W x WORLD_H) se skalira i centrira u canvas; zvezde i pozadina
+ * Svet (iz createWorld: 960x600, a na uspravnoj tabli uži i viši) se skalira i centrira u canvas; zvezde i pozadina
  * pokrivaju ceo canvas. Sprajtovi se jednom "ispeku" (pikseli + glow) u
  * pomoćne canvas-e za trenutnu veličinu, pa se po frejmu samo kopiraju.
  *
@@ -67,7 +53,10 @@ export function readTheme(element, product) {
   }
 }
 
-export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
+export function createRenderer(canvas, theme, { reducedMotion = false, world = createWorld(960, 600) } = {}) {
+  const { width: WORLD_W, height: WORLD_H, playerY: PLAYER_Y, groundY: GROUND_Y, oomY: OOM_Y } = world
+  // Najava događaja je pravljena za širinu 960; u užem svetu se smanjuje da stane.
+  const bannerScale = Math.min(1, WORLD_W / 640)
   const ctx = canvas.getContext('2d')
   const KIND_COLOR = {
     chip: theme.from,
@@ -494,8 +483,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     const pop = reducedMotion ? 1 : easeOutBack(clamp01(banner.age / 0.3))
     ctx.save()
     ctx.globalAlpha = a
-    ctx.translate(WORLD_W / 2, 250)
-    ctx.scale(pop, pop)
+    ctx.translate(WORLD_W / 2, WORLD_H * 0.42)
+    ctx.scale(pop * bannerScale, pop * bannerScale)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const line = ctx.createLinearGradient(-200, 0, 200, 0)
@@ -725,7 +714,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
       return (clientX - rect.left - ox) / scale
     },
 
-    /** Tačka sveta (960x600) u koordinatama prozora, za iskakuće oznake GameShell-a. */
+    /** Tačka sveta u koordinatama prozora, za iskakuće oznake GameShell-a. */
     clientPoint(x, y) {
       const rect = canvas.getBoundingClientRect()
       return { x: rect.left + ox + x * scale, y: rect.top + oy + y * scale }

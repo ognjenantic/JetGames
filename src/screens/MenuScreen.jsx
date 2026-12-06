@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import QuickMenu from '../features/dev/QuickMenu.jsx'
 import { topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
-import SiteQr from '../features/share/SiteQr.jsx'
 import TripleReel from '../features/slot/TripleReel.jsx'
 import SlotReel from '../features/slot/SlotReel.jsx'
 import AudioControls from '../ui/AudioControls.jsx'
 import GraphicsToggle from '../ui/GraphicsToggle.jsx'
 import IconButton from '../ui/IconButton.jsx'
-import { TrophyIcon } from '../ui/icons.jsx'
+import { QrIcon, TrophyIcon } from '../ui/icons.jsx'
 import Kbd from '../ui/Kbd.jsx'
 
 // Zvanični JetBrains logo (svetla varijanta za tamnu pozadinu): src/assets/logos/jetbrains.svg.
@@ -25,6 +24,7 @@ export default function MenuScreen() {
   const selectProduct = useAppStore((s) => s.selectProduct)
   const revealProduct = useAppStore((s) => s.revealProduct)
   const openLeaderboard = useAppStore((s) => s.openLeaderboard)
+  const openShare = useAppStore((s) => s.openShare)
   const entries = useLeaderboardStore((s) => s.entries)
   const leader = topOverall(entries, 1)[0] ?? null
   // Bubanj je stao: bljesak preko celog ekrana (key ga pokreće ispočetka).
@@ -62,6 +62,14 @@ export default function MenuScreen() {
           )}
           <div className="flex items-center gap-0.5">
             <AudioControls />
+            {/* QR kod ka sajtu je na svom ekranu (skeniraj sa kabineta i igraj na telefonu). */}
+            <IconButton
+              label="Igraj na telefonu"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openShare}
+            >
+              <QrIcon />
+            </IconButton>
             <IconButton
               label="Leaderboard"
               // Bez fokusa posle klika, da Space ne bi otvorio leaderboard umesto da zavrti bubanj.
@@ -108,10 +116,6 @@ export default function MenuScreen() {
             ) : (
               <SlotReel previousId={productId} onLand={onLand} onResult={onResult} onMachine={() => setMachine(true)} />
             )}
-            {/* QR kod ka sajtu desno od bubnja (skeniraj sa kabineta i igraj na telefonu); na telefonu nema smisla. */}
-            <SiteQr
-              className={`absolute top-1/2 left-full ml-14 hidden ${machine ? '-translate-y-1/2 tall:lg:flex' : 'slot-qr tall:md:flex'}`}
-            />
           </div>
 
           {/* Na telefonu nema Space-a: SPIN je dugme. */}

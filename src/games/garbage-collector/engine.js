@@ -3,8 +3,10 @@ import { spriteCols, spriteRows } from './sprites.js'
 /*
  * Logika Garbage Collector-a (Space Invaders), bez React-a i DOM-a.
  *
- * Sve koordinate su u "svetu" WORLD_W x WORLD_H (x, y su centri objekata,
+ * Sve koordinate su u "svetu" world.width x world.height (x, y su centri objekata,
  * osim hitaca kojima je y gornja ivica); renderer svet skalira na canvas.
+ * Svet bira createWorld() po obliku table: položena tabla je 960x600 sa 10 kolona,
+ * a uspravna (telefon) uži i viši svet sa 6 kolona, pa su objekti krupniji.
  * update() vraća niz događaja, a komponenta ih pretvara u skor, zvuk i efekte.
  *
  * Događaji: shoot, kill, damage, catch, erode, miss, ufo-spawn, ufo,
@@ -28,16 +30,10 @@ import { spriteCols, spriteRows } from './sprites.js'
  *   supply  JIT warmup            dve kapsule padaju sa vrha
  */
 
-export const WORLD_W = 960
-export const WORLD_H = 600
-
 export const PX = 3.4 // veličina jednog piksela protivnika u jedinicama sveta
 export const PLAYER_PX = 3.2
 export const UFO_PX = 3.2
 
-export const PLAYER_Y = 540
-export const GROUND_Y = 572
-export const OOM_Y = PLAYER_Y - 34 // donja ivica formacije ne sme da pređe ovu liniju
 export const START_LIVES = 3
 export const INTRO = 1 // sekunde ulaska formacije
 export const WAVE_PAUSE = 1.5
@@ -84,9 +80,7 @@ const PICKUP_SPEED = 125
 const SPREAD_VX = 230
 const WARN_TIME = 0.75 // najava pre nego što izuzetak iz oluje padne
 
-const COLS = 10
 const ROW_KINDS = ['dimm', 'cup', 'cup', 'chip', 'chip']
-const GAP_X = 64
 const GAP_Y = 46
 const EDGE = 20
 const DROP = 14
@@ -98,7 +92,7 @@ export const KINDS = {
 }
 const UFO_POINTS = [100, 150, 200, 300]
 
-export const BUNKER = { cols: 20, rows: 13, cell: 4.5, y: 428 }
+export const BUNKER = { cols: 20, rows: 13, cell: 4.5 }
 const BUNKER_W = BUNKER.cols * BUNKER.cell
 const BUNKER_H = BUNKER.rows * BUNKER.cell
 
@@ -108,6 +102,40 @@ export const comboMultiplier = (combo) => Math.min(3, 1 + Math.floor(combo / 5) 
 const rand = (min, max) => min + Math.random() * (max - min)
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+
+const PORTRAIT = { width: 520, minHeight: 600, maxHeight: 920 }
+
+/**
+ * Svet za tablu veličine boxW x boxH (bira se jednom, na početku partije).
+ * Položena tabla: 960x600, formacija od 10 kolona, 4 bunkera.
+ * Uspravna tabla (telefon): širina 520, visina prati oblik table (600–920), formacija od 6 kolona,
+ * 3 bunkera; tako je svet skaliran skoro duplo krupnije nego 960x600 u uskoj traci.
+ * Brod, bunkeri i OOM linija su vezani za dno, a formacija i tanjir se spuštaju za deo dodatne
+ * visine, da razmak do broda ne bude prevelik.
+ */
+export function createWorld(boxW, boxH) {
+  const portrait = boxW > 0 && boxH > boxW * 1.15
+  const width = portrait ? PORTRAIT.width : 960
+  const height = portrait
+    ? Math.round(clamp((PORTRAIT.width * boxH) / boxW, PORTRAIT.minHeight, PORTRAIT.maxHeight))
+    : 600
+  const extra = height - 600
+  const playerY = height - 60
+  return {
+    portrait,
+    width,
+    height,
+    cols: portrait ? 6 : 10,
+    gapX: portrait ? 58 : 64,
+    bunkers: portrait ? 3 : 4,
+    playerY,
+    groundY: height - 28,
+    oomY: playerY - 34, // donja ivica formacije ne sme da pređe ovu liniju
+    bunkerY: height - 172,
+    formationY: 72 + Math.round(extra * 0.55),
+    ufoY: 34 + Math.round(extra * 0.3),
+  }
+}
 
 /** Oblik bunkera: zaobljeni gornji uglovi i luk u sredini donje ivice. */
 function bunkerCells() {
@@ -125,14 +153,16 @@ function bunkerCells() {
   return cells
 }
 
-const makeBunkers = () =>
-  [1, 2, 3, 4].map((i) => ({
-    x: (WORLD_W * i) / 5 - BUNKER_W / 2,
-    y: BUNKER.y,
+const makeBunkers = (world) =>
+  Array.from({ length: world.bunkers }, (_, i) => ({
+    x: (world.width * (i + 1)) / (world.bunkers + 1) - BUNKER_W / 2,
+    y: world.bunkerY,
     cells: bunkerCells(),
   }))
 
-export function createEngine() {
+export function createEngine(world = createWorld(960, 600)) {
+  // Mere sveta su stalne za celu partiju, pa se ovde zovu kao konstante.
+  const { width: WORLD_W, height: WORLD_H, playerY: PLAYER_Y, oomY: OOM_Y, cols: COLS, gapX: GAP_X } = world
   const player = { x: WORLD_W / 2, alive: true, invuln: 0, flash: 0 }
   const keys = { left: false, right: false, fire: false }
   let target = null // x sveta ka kome kolektor ide (prst na telefonu), null = tasteri
@@ -141,7 +171,7 @@ export function createEngine() {
   let shots = []
   let bolts = []
   let invaders = []
-  let bunkers = makeBunkers()
+  let bunkers = makeBunkers(world)
   let ufo = null
   let formation = { dx: 0, dy: 0, dir: 1, drop: 0 }
 
@@ -188,7 +218,7 @@ export function createEngine() {
 
   function spawnWave() {
     invaders = []
-    const startY = 72 + Math.min(wave - 1, 4) * 18
+    const startY = world.formationY + Math.min(wave - 1, 4) * 18
     const x0 = (WORLD_W - (COLS - 1) * GAP_X) / 2
     ROW_KINDS.forEach((kind, row) => {
       for (let col = 0; col < COLS; col++) {
@@ -265,7 +295,7 @@ export function createEngine() {
     const { cols, rows, cell } = BUNKER
     for (const inv of invaders) {
       const box = rectOf(inv)
-      if (box.y1 < BUNKER.y) continue
+      if (box.y1 < world.bunkerY) continue
       for (const b of bunkers) {
         if (box.x1 < b.x || box.x0 > b.x + BUNKER_W || box.y0 > b.y + BUNKER_H) continue
         const c0 = clamp(Math.floor((box.x0 - b.x) / cell), 0, cols - 1)
@@ -802,7 +832,7 @@ export function createEngine() {
       const dir = Math.random() < 0.5 ? 1 : -1
       ufo = {
         x: dir > 0 ? -50 : WORLD_W + 50,
-        y: 34,
+        y: world.ufoY,
         dir,
         w: spriteCols('ufo') * UFO_PX,
         h: spriteRows('ufo') * UFO_PX,
@@ -855,7 +885,7 @@ export function createEngine() {
         pause -= dt
         if (pause <= 0) {
           wave++
-          bunkers = makeBunkers()
+          bunkers = makeBunkers(world)
           spawnWave()
           events.push({ type: 'wave-start', wave })
         }

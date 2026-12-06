@@ -688,11 +688,6 @@ body {
   }
 }
 
-/* QR kod pored običnog bubnja: poravnat sa sredinom kabineta (ispod je još SPIN dugme). */
-.slot-qr {
-  transform: translateY(calc(-50% - 44px));
-}
-
 body {
   background: var(--color-ink);
   color: var(--color-fg);

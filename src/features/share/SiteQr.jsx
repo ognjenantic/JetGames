@@ -40,7 +40,7 @@ function qrPath(text) {
 }
 
 /**
- * QR kod koji vodi na sajt (desno od bubnja u meniju) u neon kartici u boji izvučenog proizvoda.
+ * QR kod koji vodi na sajt (ShareScreen, otvara se ikonicom iz menija), u neon kartici u boji izvučenog proizvoda.
  * Sam kod je čisto crn na belom, sa punim svetlim okvirom: tako ga kamere telefona najbrže čitaju.
  */
 export default function SiteQr({ className = '' }) {
@@ -48,19 +48,17 @@ export default function SiteQr({ className = '' }) {
   const label = SITE_URL.replace(/^https?:\/\//, '')
 
   return (
-    <figure className={`flex w-48 flex-col items-center gap-3 ${className}`}>
+    <figure className={`flex w-full flex-col items-center gap-4 ${className}`}>
       <a
         href={SITE_URL}
         target="_blank"
         rel="noreferrer"
-        className="neon-frame relative block rounded-2xl border border-line-strong bg-panel/70 p-2.5"
+        className="neon-frame relative block rounded-2xl border border-line-strong bg-panel/70 p-3"
         aria-label={`Otvori ${SITE_URL}`}
-        // Bez fokusa posle klika, da Space ne bi otvorio link umesto da zavrti bubanj.
-        onMouseDown={(event) => event.preventDefault()}
       >
         <svg
           viewBox={`0 0 ${size} ${size}`}
-          className="block h-40 w-40 rounded-lg"
+          className="block size-[min(16rem,62vw,calc(var(--app-height,100dvh)-17rem))] min-h-36 min-w-36 rounded-lg short:size-[min(16rem,calc(var(--app-height,100dvh)-8rem))]"
           shapeRendering="crispEdges"
           role="img"
           aria-label={`QR kod: ${SITE_URL}`}
@@ -70,10 +68,9 @@ export default function SiteQr({ className = '' }) {
         </svg>
       </a>
       <figcaption className="flex max-w-full flex-col items-center gap-1 text-center">
-        <span className="arcade-text text-[10px] whitespace-nowrap">Skeniraj i igraj</span>
-        <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">{label}</span>
+        <span className="max-w-full truncate font-mono text-xs text-fg-muted">{label}</span>
         {UNREACHABLE && (
-          <span className="font-mono text-[10px] text-danger">telefon ne može da otvori localhost</span>
+          <span className="font-mono text-[11px] text-danger">telefon ne može da otvori localhost</span>
         )}
       </figcaption>
     </figure>

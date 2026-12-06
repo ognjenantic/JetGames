@@ -94,3 +94,14 @@ export function HeartIcon(props) {
     </svg>
   )
 }
+
+/** QR kod: ekran sa kodom koji vodi na sajt. */
+export function QrIcon(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4z" />
+      <path d="M4.5 4.5h0M11.5 4.5h0M4.5 11.5h0" strokeWidth={1.6} />
+      <path d="M9.5 9.5h1.5v1.5M13.5 9.5v1.5M9.5 13.5h1.5M12.5 12.5h1v1h-1z" />
+    </svg>
+  )
+}
