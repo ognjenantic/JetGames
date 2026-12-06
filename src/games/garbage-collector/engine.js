@@ -25,9 +25,9 @@ import { spriteCols, spriteRows } from './sprites.js'
  * Nasumični događaji (na ~10 s, bez ponavljanja zaredom):
  *   divers  NullPointerException  objekti se odvajaju i obrušavaju na brod
  *   storm   Exception storm       kiša izuzetaka sa najavom gde padaju
- *   golden  HotSpot               zlatni objekti: ×5 poena i sigurna kapsula
+ *   golden  HotSpot               zlatni objekti: ×5 poena, prvi uništen ispusti kapsulu
  *   alloc   Allocation spike      novi red objekata iznad formacije
- *   supply  JIT warmup            dve kapsule padaju sa vrha
+ *   supply  JIT warmup            kapsula pada sa vrha
  */
 
 export const PX = 3.4 // veličina jednog piksela protivnika u jedinicama sveta
@@ -56,7 +56,7 @@ export const EVENTS = {
   storm: { title: 'Exception storm', sub: 'pazi gde padaju izuzeci' },
   golden: { title: 'HotSpot', sub: 'zlatni objekti ×5 + power-up' },
   alloc: { title: 'Allocation spike', sub: 'novi objekti na heap-u' },
-  supply: { title: 'JIT warmup', sub: 'pokupi kapsule' },
+  supply: { title: 'JIT warmup', sub: 'pokupi kapsulu' },
 }
 export const PICKUP = { w: 40, h: 22 }
 export const DIVE_BONUS = 2
@@ -78,7 +78,12 @@ const FIRE_BUFFER = 0.15
 const BOLT = { w: 10, h: 22 }
 const INVULN = 1.8
 const CATCH_POINTS = 15
-const DROP_CHANCE = 0.09
+// Kapsule su retke: mala šansa po objektu, najviše jedna nasumična na ekranu i
+// bar DROP_GAP sekundi između dve nasumične (HotSpot i JIT warmup su zagarantovani).
+const DROP_CHANCE = 0.04
+const DIVE_DROP_CHANCE = 0.12
+const UFO_DROP_CHANCE = 0.25
+const DROP_GAP = 7 // s
 const PICKUP_SPEED = 125
 const SPREAD_VX = 230
 const WARN_TIME = 0.75 // najava pre nego što izuzetak iz oluje padne
@@ -189,6 +194,8 @@ export function createEngine(world = createWorld(960, 600)) {
   let formation = { dx: 0, dy: 0, dir: 1, drop: 0 }
 
   let elapsed = 0
+  let lastDrop = -Infinity // elapsed poslednje kapsule
+  let hotspotDrop = false // prvi uništen zlatni objekat HotSpot-a ispusti kapsulu
   let wave = 1
   let total = 0
   let intro = 0
@@ -392,8 +399,12 @@ export function createEngine(world = createWorld(960, 600)) {
       gold: !!target.gold,
       dive: !!target.dive,
     })
-    const chance = target.gold ? 1 : target.dive ? 0.3 : DROP_CHANCE
-    if (Math.random() < chance && (target.gold || pickups.length < 2)) dropPickup(target.x, target.y, events)
+    if (target.gold && hotspotDrop) {
+      hotspotDrop = false
+      dropPickup(target.x, target.y, events)
+    } else if (Math.random() < (target.dive ? DIVE_DROP_CHANCE : DROP_CHANCE) && canDrop()) {
+      dropPickup(target.x, target.y, events)
+    }
   }
 
   function updateShots(dt, events) {
@@ -457,7 +468,7 @@ export function createEngine(world = createWorld(960, 600)) {
         events.push({ type: 'ufo', x: ufo.x, y: ufo.y, points })
         // System.gc() uvek daje Parallel GC, a ponekad ispusti i kapsulu.
         grant('rapid', events)
-        if (Math.random() < 0.5) dropPickup(ufo.x, ufo.y, events)
+        if (Math.random() < UFO_DROP_CHANCE && canDrop()) dropPickup(ufo.x, ufo.y, events)
         ufo = null
         if (!shot.pierce) continue
       }
@@ -479,7 +490,11 @@ export function createEngine(world = createWorld(960, 600)) {
     return pool[0][0]
   }
 
+  /** Nasumična kapsula sme samo kad nijedna ne pada i prošlo je DROP_GAP od poslednje. */
+  const canDrop = () => pickups.length === 0 && elapsed - lastDrop >= DROP_GAP
+
   function dropPickup(x, y, events, kind = rollPower()) {
+    lastDrop = elapsed
     pickups.push({ id: nextId++, kind, x: clamp(x, 30, WORLD_W - 30), y, vy: PICKUP_SPEED, age: 0 })
     events.push({ type: 'drop', x, y, kind })
   }
@@ -556,6 +571,7 @@ export function createEngine(world = createWorld(960, 600)) {
       storm = 4.5
       stormIn = 0.3
     } else if (id === 'golden') {
+      hotspotDrop = true
       const pool2 = invaders.filter((inv) => !inv.gold && !inv.dive)
       for (let i = 0; i < 3 && pool2.length; i++) {
         const [inv] = pool2.splice(Math.floor(Math.random() * pool2.length), 1)
@@ -585,10 +601,7 @@ export function createEngine(world = createWorld(960, 600)) {
       total += COLS
       placeInvaders()
     } else if (id === 'supply') {
-      const a = rand(120, WORLD_W / 2 - 60)
-      const b = rand(WORLD_W / 2 + 60, WORLD_W - 120)
-      dropPickup(a, -20, events)
-      dropPickup(b, -60, events)
+      dropPickup(rand(120, WORLD_W - 120), -20, events)
     }
     events.push({ type: 'event', id })
   }
