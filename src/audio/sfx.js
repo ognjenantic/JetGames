@@ -448,29 +448,16 @@ export const SOUNDS = {
       k.tone({ freq: k.note((base ? 5 : 7) - i * 2, 0), type: 'pulse', duty: 0.25, gain: 0.05, decay: 0.09, filter: 3600 }, 0.02 + i * 0.07)
     }
   },
-  // Račvanje ka završnoj fazi: dva tona koja se razilaze, pa akord.
-  fork: (k) => {
+  // Početak staze sa preprekama: dva tona koja se razilaze, pa akord.
+  course: (k) => {
     k.tone({ freq: k.note(0), to: k.note(3), glide: 0.2, type: 'pulse', duty: 0.25, gain: 0.04, decay: 0.25, filter: 3000 })
     k.tone({ freq: k.note(0), to: k.note(0, -1), glide: 0.2, type: 'pulse', duty: 0.25, gain: 0.04, decay: 0.25, filter: 3000 })
     chord(k, [0, 2, 4], 0.2, { gain: 0.04, decay: 0.6 })
   },
-  // Odlazak sa rampe: motor zaurla naviše i udar vazduha.
-  takeoff: (k) => {
-    k.tone({ freq: 90, to: 420, glide: 0.5, type: 'sawtooth', gain: 0.07, decay: 0.6, filter: 1800 })
-    k.noise({ filter: 'bandpass', freq: 600, to: 3200, glide: 0.5, q: 1.2, gain: 0.08, decay: 0.6 })
-    k.tone({ freq: 70, to: 40, glide: 0.2, gain: 0.2, decay: 0.25 })
-  },
-  // Boost u vazduhu: kratak plamen (šum) i ton koji skače.
-  boost: (k, { left = 0 } = {}) => {
-    k.noise({ filter: 'lowpass', freq: 900, to: 3000, glide: 0.12, gain: 0.1, decay: 0.25 })
-    k.tone({ freq: k.note(7 - left), to: k.note(9 - left), glide: 0.08, type: 'square', gain: 0.035, decay: 0.15, filter: 2600 })
-  },
-  // Oznaka daljine u letu: tihi "ping".
-  marker: (k, { step = 0 } = {}) => k.tone({ freq: k.note(step, 1), type: 'triangle', gain: 0.025, decay: 0.12 }),
-  // Sletanje: tup udarac i prašina.
-  land: (k) => {
-    k.tone({ freq: 120, to: 35, glide: 0.25, gain: 0.26, decay: 0.35 })
-    k.noise({ filter: 'lowpass', freq: 1800, to: 200, glide: 0.4, gain: 0.12, decay: 0.5 })
+  // Čist prolaz kroz zid: kratak fijuk vazduha i ton koji se penje sa nizom.
+  dodge: (k, { step = 0 } = {}) => {
+    k.noise({ filter: 'bandpass', freq: 900, to: 2600, glide: 0.12, q: 1.4, gain: 0.05, decay: 0.14 })
+    k.tone({ freq: k.note(step, 1), type: 'triangle', gain: 0.045, decay: 0.14 }, 0.03)
   },
   // Probijena kocka: tresak drveta i stakla, tup udarac (jači izuzetak = dublji), ton se penje sa nizom.
   smash: (k, { step = 0, damage = 2 } = {}) => {
@@ -482,7 +469,7 @@ export const SOUNDS = {
 }
 
 // Najkraći razmak između dva ista zvuka (s): brza paljba ne sme da se pretvori u šum.
-const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03, lane: 0.04, smash: 0.03, marker: 0.05 }
+const GAPS = { reelStop: 0.05, hover: 0.05, tick: 0.02, type: 0.012, shoot: 0.04, error: 0.04, flip: 0.02, crumble: 0.03, pickup: 0.03, explode: 0.03, lane: 0.04, smash: 0.03, dodge: 0.05 }
 const lastPlayed = {}
 
 function kit(a) {

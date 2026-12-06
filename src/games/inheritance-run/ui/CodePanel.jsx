@@ -18,13 +18,12 @@ const STAT_ROWS = [
   { key: 'armor', label: 'Armor' },
   { key: 'mass', label: 'Mass' },
   { key: 'fuel', label: 'Fuel' },
-  { key: 'launchPower', label: 'LaunchPower', derived: true },
   { key: 'durability', label: 'Durability', derived: true },
 ]
 
 export default function CodePanel({ info, maxStats, stamp }) {
   const deltas = info.deltas ?? {}
-  // Metode koje je poslednji poziv izvršio, po fajlu: { RaceCar: ['Turbo'], Vehicle: ['Turbo'] }.
+  // Metode koje je poslednji poziv izvršio, po fajlu: { RaceCar: ['SpeedUp'], Vehicle: ['SpeedUp'] }.
   const executed = {}
   for (const frame of info.call?.frames ?? []) (executed[frame.type] ??= []).push(frame.method)
   // Posle poziva otvara se fajl prvog okvira (implementacija koju je kapija pozvala).

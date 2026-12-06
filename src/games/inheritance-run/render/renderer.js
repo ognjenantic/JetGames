@@ -1,5 +1,5 @@
 import { CODE_COLORS } from './syntax.js'
-import { CUBE, drawCube, drawFinalHud, drawMarkers, drawRamp, drawShard } from './finalArt.js'
+import { CUBE, drawCube, drawFinalHud, drawPickup, drawShard, hudHeight, pickupColor } from './finalArt.js'
 import { MONO, drawText, fitSize } from './text.js'
 import { drawVehicle as drawVehicleArt } from './vehicleArt.js'
 
@@ -10,7 +10,6 @@ import { drawVehicle as drawVehicleArt } from './vehicleArt.js'
  * Kamera je iza vozila i dovoljno iznad njega da se vidi krov (2.5D). Tačka sveta
  * (x bočno, z napred od prednjeg dela vozila, y visina) projektuje se kao:
  * dubina = z + CAM_BACK, ekran = centar + (x, camH - y) * f / dubina.
- * Kamera se diže sa vozilom kad poleti sa rampe (camH), pa tlo "pada" ispod njega.
  * f (žižna daljina u px) se računa iz veličine table, pa se staza uvek uklapa.
  * Vozilo i kocke su mala 3D tela (solid.js), tekst se skalira glatko (text.js).
  */
@@ -26,7 +25,7 @@ const LABEL = { code: 0.25, hint: 0.12 } // veličina teksta na kapiji (jedinice
 const BUILD_TIME = 0.55 // s: novi red kapija se "kompajlira" na stazi (stubovi rastu, kod se ukuca)
 const POP_TIME = 0.4 // s: animacija promene klase vozila
 const MAX_DPR = 2
-const CUBE_FAR = 110 // kocke dalje od ovoga se ne crtaju (zidovi su na 18, dalje su samo tačkice)
+const CUBE_FAR = 110 // kocke dalje od ovoga se ne crtaju (dalje su samo tačkice)
 const SHARDS = 2 // kocka se raspada na SHARDS³ komada
 const PHONE_W = 640 // tabla uža od ovoga (ili niža od PHONE_H) dobija pregled sledećeg reda na nebu
 const PHONE_H = 500
@@ -36,7 +35,7 @@ const CONFIG_LANES = [-1, 0, 1] // trake s leva na desno (kartice pregleda idu i
 const SKY_CODE = [
   'public abstract class Vehicle',
   'protected virtual void SpeedUp() { }',
-  'public override void Turbo() => base.Turbo();',
+  'public override void SpeedUp() { base.SpeedUp(); }',
   'class SportsCar : Car',
   'var vehicle = VehicleFactory.Create(type);',
   'sealed class RaceCar : SportsCar',
@@ -105,7 +104,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
   let shake = 0
   let flash = 0
   let flashColor = theme.accent
-  let camH = CAM_H // visina kamere: raste kad vozilo poleti
+  const camH = CAM_H
   let particles = []
   let rings = []
   let streaks = []
@@ -269,8 +268,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
   /* ---------- kapije ---------- */
 
-  /** Boja kapije po vrsti: nasleđivanje u boji proizvoda, metode kao metode, base kao ključna reč. */
-  const gateColor = (gate) => (gate.kind === 'method' ? (gate.mode === 'base' ? CODE_COLORS.keyword : CODE_COLORS.method) : theme.accent)
+  /** Boja kapije po vrsti: nasleđivanje u boji proizvoda, metode kao metode. */
+  const gateColor = (gate) => (gate.kind === 'method' ? CODE_COLORS.method : theme.accent)
 
   /**
    * Kod na kapiji u jednom ili dva reda: dugačak `override X()` se lomi na ključnu reč
@@ -398,21 +397,23 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       items.push({ z, draw: () => drawRow(view, row, z) })
     }
     const final = view.final
-    if (final?.kind === 'launch') {
-      items.push({ z: final.ramp.start - view.distance, draw: () => drawRamp(ctx, P, view, theme) })
-      items.push({ z: final.takeoffZ - view.distance + 1, draw: () => drawMarkers(ctx, P, view, theme) })
-    }
-    if (final?.kind === 'obstacles') {
+    if (final) {
       items.push({ z: final.end - view.distance, draw: () => drawFinish(final.end - view.distance) })
-      // Kocka koju će vozilo probiti: prvi sledeći zid, traka u koju vozilo ide.
+      // Kocka u koju će vozilo udariti ako ne skrene: prvi sledeći zid, traka u koju vozilo ide.
       const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
       for (const obstacle of final.obstacles) {
-        // Kocka počinje na obstacle.z, a vozilo je probija prednjim delom (FRONT).
+        // Stavka počinje na obstacle.z, a vozilo do nje stiže prednjim delom (FRONT).
         const z = obstacle.z - view.distance + FRONT
-        if (obstacle.resolved === 'smashed' || z > CUBE_FAR || z < -4) continue
-        const target = next && obstacle.z === next.z && obstacle.lane === view.lane ? 1 : 0
-        // Daleko se pojavljuje postepeno, a kocke pored vozila nestaju čim prođu kameru.
+        if (z > CUBE_FAR || z < -4) continue
+        const gone = obstacle.resolved === 'smashed' || obstacle.resolved === 'picked' || obstacle.resolved === 'blocked'
+        if (gone) continue
+        // Daleko se pojavljuje postepeno, a stavke pored vozila nestaju čim prođu kameru.
         const fade = clamp01((CUBE_FAR - z) / 25) * clamp01((z + 4) / 2.5)
+        if (obstacle.kind === 'pickup') {
+          items.push({ z, draw: () => drawPickup(ctx, P, obstacle, z, { elapsed: view.elapsed, fade, glow: !lite && z < 40 }) })
+          continue
+        }
+        const target = next && obstacle.wall === next.wall && obstacle.lane === view.lane ? 1 : 0
         items.push({ z, draw: () => drawCube(ctx, P, obstacle, z, theme, { target, fade }) })
       }
     }
@@ -567,13 +568,18 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
   /** Kartice sledećeg reda kapija ili sledećeg zida kocki, po trakama; null kad nema šta da se pokaže. */
   function previewOf(view) {
     const final = view.final
-    if (final?.kind === 'obstacles') {
+    if (final) {
       if (final.mode !== 'drive') return null
       const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
       if (!next) return null
-      const cards = final.obstacles
-        .filter((o) => o.z === next.z)
-        .map((o) => ({ lane: o.lane, name: o.type.id.replace(/Exception$/, ''), hints: [`−${o.type.damage} HP`], color: theme.danger }))
+      const wall = final.obstacles.filter((o) => o.wall === next.wall)
+      // Svaka traka: kocka (izuzetak i šteta), pickup (kod i efekat) ili prazno (prolaz).
+      const cards = CONFIG_LANES.map((lane) => {
+        const item = wall.find((o) => o.lane === lane)
+        if (!item) return { lane, name: 'prolaz', hints: ['✓ +combo'], color: theme.accent, clear: true }
+        if (item.kind === 'pickup') return { lane, code: item.pickup.code, hints: [item.pickup.hint], color: pickupColor(item.pickup) }
+        return { lane, name: item.type.id.replace(/Exception$/, ''), hints: [`−${item.type.damage} HP`], color: theme.danger }
+      })
       return { title: 'catch', z: next.z - view.distance, cards, appear: 1 }
     }
     if (final || !view.next) return null
@@ -587,7 +593,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       hints: gate.hint ? gate.hint.split(' · ') : [],
       color: gateColor(gate),
     }))
-    return { title: row.kind === 'fork' ? 'final' : 'next', z, cards, appear }
+    return { title: 'next', z, cards, appear }
   }
 
   /**
@@ -606,7 +612,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     const cardW = Math.min(170, (width - left - 10 - gap * 2) / 3)
     // Iznad kartica je red sa naslovom. Nisko nebo (telefon položeno): kartica je kod u jednom
     // redu i efekat u jednom redu, da ne pokrije stazu.
-    const top = (portrait && hud ? 16 * hud + 14 * hud * 1.4 + 18 * hud * 3 + 12 : 8) + 16
+    const top = (portrait && hud ? 16 * hud + hudHeight(width) + 12 : 8) + 16
     const flat = horizon - top < 120
     const hintSize = flat ? 11 : Math.min(13, Math.max(10, cardW * 0.095))
     const codeSize = flat ? 15 : Math.min(22, cardW * 0.15)
@@ -623,7 +629,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     ctx.save()
     ctx.globalAlpha = alphaAll
     // Naslov: šta je sledeće i koliko je daleko.
-    const label = { next: '// sledeći red', final: '// završna faza', catch: '// sledeći zid' }[preview.title]
+    const label = { next: '// sledeći red', catch: '// sledeći zid' }[preview.title]
     drawText(ctx, label, x0, y - 7, 11, { weight: 500, align: 'left', baseline: 'bottom', color: theme.muted })
     drawText(ctx, `${Math.max(0, Math.round(preview.z))} m`, x0 + total, y - 7, 11, {
       weight: 600,
@@ -659,7 +665,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
         }
       } else {
         const size = fitSize(ctx, card.name, codeSize * 0.8, maxWidth, 700)
-        drawText(ctx, card.name, cx, y + 8 + codeH / 2, size, { weight: 700, color: '#ffd7dc' })
+        drawText(ctx, card.name, cx, y + 8 + codeH / 2, size, { weight: 700, color: card.clear ? card.color : '#ffd7dc' })
       }
       let ty = y + 8 + codeH + 2
       for (const hint of flat ? [card.hints.join(' · ')] : card.hints) {
@@ -734,48 +740,26 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       burst(x, y, [theme.from, theme.via, theme.to], 34)
     },
 
-    /** Poziv metode: kratak talas oko vozila u boji metode (ili ključne reči za base). */
-    call(view, gate) {
+    /** Poziv metode: kratak talas oko vozila u boji metode. */
+    call(view) {
       const { x, y, s } = carPoint(view)
-      const color = gate.mode === 'base' ? CODE_COLORS.keyword : CODE_COLORS.method
+      const color = CODE_COLORS.method
       rings.push({ x, y, w: 0.7 * s, h: 0.4 * s, age: 0, life: 0.45, spread: 1.2, color })
     },
 
-    /** Odlazak sa rampe: bljesak, talas i iskre iza vozila. */
-    takeoff(view) {
+    /** Čist prolaz kroz zid: kratak talas oko vozila (jači kad combo množilac poraste). */
+    dodge(view, up) {
       const { x, y, s } = carPoint(view)
-      rings.push({ x, y, w: 0.9 * s, h: 0.5 * s, age: 0, life: 0.7, spread: 2.5, color: theme.accent })
-      burst(x, y, [theme.from, theme.via, theme.to, '#ffffff'], 40)
-      flashColor = theme.accent
-      flash = reducedMotion ? 0 : 1
-      if (!reducedMotion) shake = Math.max(shake, 8)
+      const color = up ? theme.accent : theme.accent
+      rings.push({ x, y, w: 0.8 * s, h: 0.45 * s, age: 0, life: 0.35, spread: up ? 1.8 : 1, color })
+      if (up) burst(x, y, [theme.from, theme.via, theme.to, '#ffffff'], 24)
     },
 
-    /** Boost u vazduhu: plamen ispod i iza vozila. */
-    boost(view) {
+    /** Pokupljen pickup (ili štit koji je uhvatio izuzetak): prsten i iskre u boji pickup-a. */
+    pickup(view, color) {
       const { x, y, s } = carPoint(view)
-      if (reducedMotion) return
-      for (let i = 0; i < 22; i++) {
-        particles.push({
-          x: x + (Math.random() - 0.5) * 0.3 * s,
-          y: y + 0.1 * s,
-          vx: (Math.random() - 0.5) * 140,
-          vy: 120 + Math.random() * 260,
-          size: 3 + Math.random() * 5,
-          color: [theme.from, theme.via, '#ffffff'][i % 3],
-          age: 0,
-          life: 0.35 + Math.random() * 0.3,
-        })
-      }
-    },
-
-    /** Sletanje: prašina sa strana i udarac. */
-    land(view) {
-      const { x, s } = carPoint(view)
-      const y = syOf(0, depthOf(FRONT - view.look.length / 2))
-      rings.push({ x, y, w: 1.1 * s, h: 0.2 * s, age: 0, life: 0.5, spread: 1.6, color: theme.fg })
-      burst(x, y, [theme.muted, theme.fg, theme.via], 30)
-      if (!reducedMotion) shake = Math.max(shake, 12)
+      rings.push({ x, y, w: 0.9 * s, h: 0.6 * s, age: 0, life: 0.5, spread: 1.6, color })
+      burst(x, y - 0.2 * s, [color, '#ffffff'], 18)
     },
 
     /**
@@ -833,8 +817,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
     draw(view, dt) {
       if (width <= 0 || height <= 0) return
-      // Kamera prati vozilo uvis: vozilo se na ekranu podigne najviše malo, dalje "pada" tlo.
-      camH = CAM_H + Math.max(0, view.y - 0.9)
       camX = reducedMotion ? view.x * 0.55 : camX + (view.x * 0.55 - camX) * Math.min(1, dt * 6)
 
       let sx = 0

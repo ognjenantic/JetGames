@@ -1,19 +1,18 @@
 /*
  * Obračun skora Inheritance Run-a. Brojevi su u config.scoring, ovde su formule.
  *
- *   skor = Σ nasleđivanje + Σ pozivi metoda
- *        + završna faza × build množilac + bonus za izbor faze
+ *   skor = Σ nasleđivanje + Σ pozivi metoda + staza × build množilac
  *
  *   nasleđivanje      inherit.base + inherit.perTier × nivo nove klase
- *   poziv metode      call[mode]          (virtual / override / base)
- *   build množilac    1 + build.perTier × nivo klase na račvanju
- *   LAUNCH            (daljina × launch.perMeter + visina × launch.perHeight) × build
- *   OBSTACLES         svaka probijena kocka obstacles.perSmash × build,
- *                     cilj (obstacles.clear + preostali HP × obstacles.perHp) × build
- *   izbor faze        fit, ako je faza ona koju statistike preporučuju (Auto() uvek jeste)
+ *   poziv metode      call
+ *   build množilac    1 + build.perTier × nivo klase na početku staze
+ *   čist prolaz       obstacles.perDodge × combo množilac × build
+ *   pickup            obstacles.perPickup × build
+ *   probijena kocka   obstacles.perSmash × build (uteha: udarac odnosi HP i prekida combo)
+ *   cilj              (obstacles.clear + preostali HP × obstacles.perHp) × build
  *
- * Zašto ovako: dublja klasa vredi više i množi završnu fazu, pa se isplati graditi
- * klasu, a bonus za izbor nagrađuje čitanje LaunchPower / Durability pre račvanja.
+ * Zašto ovako: dublja klasa vredi više i množi celu stazu, a na stazi se najviše
+ * dobija izbegavanjem zidova zaredom (combo) i stizanjem do cilja sa što više HP-a.
  *
  * Skor se dodeljuje uživo (oznake u igri), a svaki poen prolazi kroz knjigu
  * (createLedger), pa je pregled na ekranu rezultata tačno zbir onoga što je igra dala.
@@ -23,15 +22,14 @@
 export const CATEGORIES = [
   { id: 'inherit', label: 'Nasleđivanje' },
   { id: 'methods', label: 'Pozivi metoda' },
-  { id: 'final', label: 'Završna faza' },
-  { id: 'fit', label: 'Izbor faze' },
+  { id: 'dodge', label: 'Čisti prolazi' },
+  { id: 'final', label: 'Staza' },
 ]
 
 export const inheritPoints = (tier, S) => S.inherit.base + S.inherit.perTier * tier
-export const callPoints = (mode, S) => S.call[mode] ?? S.call.virtual
 export const buildMultiplier = (tier, S) => 1 + S.build.perTier * tier
-export const launchPoints = ({ meters, height }, multiplier, S) =>
-  Math.round((Math.max(0, meters) * S.launch.perMeter + height * S.launch.perHeight) * multiplier)
+export const dodgePoints = (combo, multiplier, S) => Math.round(S.obstacles.perDodge * combo * multiplier)
+export const pickupPoints = (multiplier, S) => Math.round(S.obstacles.perPickup * multiplier)
 export const smashPoints = (multiplier, S) => Math.round(S.obstacles.perSmash * multiplier)
 export const clearPoints = (hp, multiplier, S) => Math.round((S.obstacles.clear + hp * S.obstacles.perHp) * multiplier)
 

@@ -15,10 +15,10 @@ export class Truck extends Vehicle {
     this.modify(config.vehicles.Truck.stats)
   }
 
-  /** Bez base: dizel turbo ne ubrzava mnogo, ali gura napred celom masom. */
-  turbo() {
-    this.frame(Truck, 'turbo', () => {
-      this.own(Truck, 'turbo')
+  /** Bez base: dizel ubrzava malo, ali ne troši gorivo (zamenjuje ponašanje). */
+  speedUp() {
+    this.frame(Truck, 'speedUp', () => {
+      this.own(Truck, 'speedUp')
     })
   }
 
@@ -41,9 +41,9 @@ export class MonsterTruck extends Truck {
     this.modify(config.vehicles.MonsterTruck.stats)
   }
 
-  /** Ogromni točkovi i opruge: jedini kamion koji ume da poleti. */
-  get launchPower() {
-    return super.launchPower * this.config.vehicles.MonsterTruck.launch
+  /** Ogromni točkovi i opruge: preko izuzetaka prelazi lakše od običnog kamiona. */
+  get durability() {
+    return super.durability * this.config.vehicles.MonsterTruck.durability
   }
 
   /** V8 motor: ubrzava kao da nije kamion. */

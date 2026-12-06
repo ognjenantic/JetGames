@@ -21,17 +21,20 @@ export function steer(state, dir, config) {
   return [{ type: 'steer', lane: next, blocked }]
 }
 
-/** Bočno kretanje ka ciljnoj traci (važi i u vazduhu, samo za izgled). */
+/** Bočno kretanje ka ciljnoj traci. */
 export function strafe(state, dt, config) {
   const before = state.x
   state.x += (state.lane - state.x) * Math.min(1, dt * config.run.handling)
   state.vx = dt > 0 ? (state.x - before) / dt : 0
 }
 
-/** Jedan korak vožnje po tlu: brzina sustiže brzinu vozila, pa napred i bočno. */
-export function drive(state, dt, config) {
+/**
+ * Jedan korak vožnje po tlu: brzina sustiže brzinu vozila, pa napred i bočno.
+ * `bonus` se dodaje na ograničenu brzinu (staza sa preprekama sve brža).
+ */
+export function drive(state, dt, config, bonus = 0) {
   const { minSpeed, maxSpeed, accel } = config.run
-  const target = Math.min(maxSpeed, Math.max(minSpeed, state.vehicle.speed))
+  const target = Math.min(maxSpeed, Math.max(minSpeed, state.vehicle.speed)) + bonus
   state.speed += (target - state.speed) * Math.min(1, dt * accel)
   state.distance += state.speed * dt
   strafe(state, dt, config)

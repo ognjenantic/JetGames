@@ -9,7 +9,7 @@
  *   sealed  klasa je zapečaćena, iz nje se ne može izvoditi
  *   look    kako se vozilo crta (render/vehicleArt.js); izvedena klasa menja samo deo
  *
- * Metode (speedUp, turbo...) su "virtual": poziv ide kroz JS prototipove, pa se izvršava
+ * Metode (speedUp, addArmor, refuel) su "virtual": poziv ide kroz JS prototipove, pa se izvršava
  * override najizvedenije klase. Svaka implementacija je umotana u `frame()`, koji beleži
  * okvire poziva (kao Frames u debuggeru), pa code panel prikazuje ono što se stvarno izvršilo.
  * Konvencija za override: prvo base poziv(i), pa `this.own(Klasa, 'metoda')` (pomak iz config-a).
@@ -38,7 +38,7 @@ export class Vehicle {
   constructor(config) {
     this.config = config
     this.stats = { ...config.vehicles.Vehicle.stats }
-    this.history = [] // pozvane metode: { method, base } (base = id klase čija je implementacija pozvana)
+    this.history = [] // pozvane metode: { method }
     this.frames = null // okviri poziva koji je u toku (null = ne beleži se, npr. pri ponavljanju)
   }
 
@@ -77,12 +77,6 @@ export class Vehicle {
     return this.stat('fuel')
   }
 
-  /** virtual: koliko daleko vozilo leti sa rampe. Lako i brzo leti dalje. */
-  get launchPower() {
-    const { launchK, launchMass } = this.config.formulas
-    return (this.speed * launchK) / (this.mass + launchMass)
-  }
-
   /** virtual: koliko udaraca vozilo izdrži kroz prepreke. Teško i oklopljeno izdrži više. */
   get durability() {
     const { durabilityMass } = this.config.formulas
@@ -101,16 +95,7 @@ export class Vehicle {
 
   /** Virtualan poziv sa kapije: izvršava se override najizvedenije klase. Vraća okvire. */
   call(method) {
-    return this.record({ method, base: null }, () => this[method]())
-  }
-
-  /**
-   * `base.X()` sa kapije: izvršava implementaciju roditelja trenutne klase (preskače
-   * njen override), kao `base.X()` napisan u trenutnoj klasi. Vraća okvire.
-   */
-  callBase(method) {
-    const parent = Object.getPrototypeOf(this.type)
-    return this.record({ method, base: parent.id }, () => parent.prototype[method].call(this))
+    return this.record({ method }, () => this[method]())
   }
 
   record(entry, run) {
@@ -126,10 +111,9 @@ export class Vehicle {
    * Ponavlja ranije pozive na ovoj instanci (posle prelaska u izvedenu klasu): isti
    * program, ali virtual pozivi sada pogađaju override-e nove klase.
    */
-  replay(history, resolveType) {
+  replay(history) {
     for (const entry of history) {
-      if (entry.base) resolveType(entry.base).prototype[entry.method].call(this)
-      else this[entry.method]()
+      this[entry.method]()
       this.history.push(entry)
     }
     return this
@@ -145,9 +129,6 @@ export class Vehicle {
 
   speedUp() {
     this.frame(Vehicle, 'speedUp', () => this.own(Vehicle, 'speedUp'))
-  }
-  turbo() {
-    this.frame(Vehicle, 'turbo', () => this.own(Vehicle, 'turbo'))
   }
   addArmor() {
     this.frame(Vehicle, 'addArmor', () => this.own(Vehicle, 'addArmor'))

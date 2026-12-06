@@ -6,33 +6,24 @@ import { createRenderer, readTheme } from './render/renderer.js'
 import { CODE_COLORS } from './render/syntax.js'
 import { attachInput } from './run/input.js'
 import { createRunController } from './run/runController.js'
-import {
-  buildMultiplier,
-  callPoints,
-  clearPoints,
-  createLedger,
-  inheritPoints,
-  launchPoints,
-  smashPoints,
-} from './scoring/score.js'
+import { buildMultiplier, clearPoints, createLedger, dodgePoints, inheritPoints, pickupPoints, smashPoints } from './scoring/score.js'
+import { pickupColor } from './render/finalArt.js'
 import CodePanel from './ui/CodePanel.jsx'
 import { describeChange } from './vehicles/codegen.js'
 import { csName } from './vehicles/methods.js'
 import { ROOT, createVehicle } from './vehicles/registry.js'
 
-const FINISH_DELAY = 1100 // ms: kratak prikaz ishoda završne faze pre ekrana sa rezultatom
-const MAX_TIER = 3
+const FINISH_DELAY = 1100 // ms: kratak prikaz ishoda staze pre ekrana sa rezultatom
 
 /*
- * Inheritance Run (Rider): vozilo samo juri napred kroz redove kapija, a igrač
- * skretanjem bira kapiju. Kapije su odluke u C# kodu koje grade klasu vozila
- * (nasleđivanje, pozivi metoda), a na kraju vozilo ide na rampu ili kroz prepreke.
+ * Inheritance Run (Rider): vozilo samo juri napred, a igrač skretanjem bira trake.
+ * Prvo do 3 reda kapija: odluke u C# kodu koje grade klasu vozila (nasleđivanje, a
+ * slobodne trake su pozivi metoda). Zatim staza sa zidovima kocki (C# izuzeci) koji
+ * imaju rupe: izbegavanje gradi combo, udarac odnosi HP (iz Durability-ja), a pickup-ovi
+ * u rupama leče ili daju štit. Cilj na kraju staze.
  *
- * Prava hijerarhija klasa (vehicles/), redovi nasleđivanja koji nude samo izvedene
- * klase trenutne klase (slobodne trake su metode), redovi metoda (virtual, `override X()`, `base.X()`)
- * i code panel sa C# prikazom klase, okvirima poziva i statistikama. Posle poslednjeg reda
- * račvanje bira završnu fazu: LAUNCH (rampa, let, boost u vazduhu) ili OBSTACLES
- * (zidovi kocki-izuzetaka koji se probijaju, HP iz Durability-ja).
+ * Prava hijerarhija klasa (vehicles/) i code panel sa C# prikazom klase, okvirima
+ * poziva i statistikama.
  * Logika je u run/, kapije u gates/, crtanje u render/, skor u scoring/, sve balans
  * vrednosti u config.js. Kako se dodaje klasa vozila ili kapija: README.md.
  */
@@ -55,11 +46,11 @@ export default function InheritanceRun({ session, product }) {
     const unsubscribe = useGraphicsStore.subscribe((state) => renderer.setLite(state.quality === 'lite'))
     const S = CONFIG.scoring
     const ledger = createLedger()
-    let multiplier = 1 // build množilac završne faze, po nivou klase
+    let multiplier = 1 // build množilac staze, po nivou klase
     let frame
     let last = performance.now()
     let finishTimer
-    let smashed = 0 // probijene kocke zaredom (za zvuk)
+    let smashed = 0 // probijene kocke (za zvuk)
 
     const running = () => session.getState().status === 'running'
     const refreshPanel = (call = null) =>
@@ -92,10 +83,10 @@ export default function InheritanceRun({ session, product }) {
             sfx.play('gate')
             break
           case 'evolve': {
-            award('inherit', inheritPoints(event.tier, S), `class ${event.to} : ${event.from}`)
             multiplier = buildMultiplier(event.tier, S)
+            // Build množilac (dublja klasa) množi sve poene staze.
+            award('inherit', inheritPoints(event.tier, S), `class ${event.to} : ${event.from} · staza x${multiplier}`)
             ledger.setMultiplier(multiplier)
-            setCombo(event.tier, { multiplier, progress: event.tier / MAX_TIER })
             renderer.evolve(run.view())
             sfx.play('evolve', { tier: event.tier })
             refreshPanel()
@@ -103,53 +94,59 @@ export default function InheritanceRun({ session, product }) {
           }
           case 'call': {
             const { gate, frames } = event
-            // Lanac izvršenih implementacija, npr. "RaceCar.Turbo → Vehicle.Turbo".
+            // Lanac izvršenih implementacija, npr. "RaceCar.SpeedUp → SportsCar.SpeedUp → Vehicle.SpeedUp".
             const chain = frames.map((f) => `${f.type}.${csName(f.method)}`).join(' → ')
-            award('methods', callPoints(gate.mode, S), chain)
-            renderer.call(run.view(), gate)
-            sfx.play('call', { frames: frames.length, base: gate.mode === 'base' })
+            award('methods', S.call, chain)
+            renderer.call(run.view())
+            sfx.play('call', { frames: frames.length })
             refreshPanel({ code: gate.code, frames })
             break
           }
-          case 'fork': {
-            const launch = event.phase === 'launch'
-            const prop = launch ? 'LaunchPower' : 'Durability'
-            const matched = event.phase === event.recommended
-            announce(launch ? 'LAUNCH' : 'OBSTACLES', launch ? 'Space / ↑ / tap u letu = boost' : 'probij zidove · ← → bira kocku')
-            const value = `${prop} = ${(launch ? run.vehicle().launchPower : run.vehicle().durability).toFixed(1)}`
-            if (matched) award('fit', S.fit, `dobar izbor · ${value}`)
-            else popup('protiv statistika', 'danger', { at: overCar(), variant: 'terminal', sub: value })
-            sfx.play('fork')
-            refreshPanel({ code: `vehicle.${prop}`, frames: event.frames })
-            break
-          }
-          case 'takeoff':
-            renderer.takeoff(run.view())
+          case 'course': {
+            // HP staze je virtual svojstvo Durability (override-i klasa ga menjaju), code panel pokazuje čitanje.
+            announce('RUN', `izbegavaj izuzetke · HP ${event.hp}`)
             fx('edge')
-            sfx.play('takeoff')
-            break
-          case 'boost':
-            renderer.boost(run.view())
-            sfx.play('boost', { left: event.left })
-            break
-          case 'marker':
-            if (event.meters % 50 === 0) popup(`${event.meters} m`, 'accent', { at: overCar(), variant: 'terminal' })
-            sfx.play('marker', { step: event.meters / 10 })
-            break
-          case 'land': {
-            renderer.land(run.view())
-            fx('shake', { strength: 6 })
-            sfx.play('land')
-            // Poeni odmah pri sletanju (daljina se meri do tačke sletanja), da ih ne pojede istek vremena.
-            const points = launchPoints(event, multiplier, S)
-            award('final', points, `${event.meters} m · visina ${event.height} m · x${multiplier}`)
+            sfx.play('course')
+            setCombo(0, { multiplier: 1, progress: 0 })
+            refreshPanel({ code: 'vehicle.Durability', frames: event.frames })
             break
           }
+          case 'dodge': {
+            const points = dodgePoints(event.multiplier, multiplier, S)
+            award('dodge', points, `clean ×${event.streak}`, overCar(0.35))
+            const steps = CONFIG.final.course.streakStep
+            setCombo(event.streak, {
+              multiplier: event.multiplier,
+              progress: event.multiplier >= CONFIG.final.course.streakMax ? 1 : (event.streak % steps) / steps,
+            })
+            if (event.up) announce(`x${event.multiplier}`, `${event.streak} čistih prolaza zaredom`)
+            renderer.dodge(run.view(), event.up)
+            sfx.play('dodge', { step: event.streak })
+            break
+          }
+          case 'pickup': {
+            const { pickup } = event
+            award('final', pickupPoints(multiplier, S), `${pickup.code} · ${pickup.hint}`, overCar(0.35))
+            renderer.pickup(run.view(), pickupColor(pickup))
+            sfx.play(pickup.id === 'shield' ? 'shield' : 'pickup')
+            break
+          }
+          case 'blocked':
+            popup('catch', 'accent', {
+              at: overCar(0.35),
+              variant: 'terminal',
+              sub: `${event.obstacle.type.id.replace(/Exception$/, '')} uhvaćen · try { }`,
+            })
+            renderer.pickup(run.view(), pickupColor({ id: 'shield' }))
+            sfx.play('catch')
+            break
           case 'smash': {
             smashed++
             // Oznaka na visini vozila, a ne iznad njega: iznad je sledeći zid, koji se baš tada bira.
             const name = event.obstacle.type.id.replace(/Exception$/, '')
-            award('final', smashPoints(multiplier, S), `catch ${name} · −${event.damage} HP`, overCar(0.35))
+            award('final', smashPoints(multiplier, S), `throw ${name} · −${event.damage} HP`, overCar(0.35))
+            if (event.lost >= 3) popup(`Niz od ${event.lost} prekinut`, 'danger', { variant: 'terminal' })
+            setCombo(0, { multiplier: 1, progress: 0 })
             renderer.smash(run.view(), event.obstacle)
             fx('shake', { tone: 'danger', strength: 3 + event.damage })
             sfx.play('smash', { step: smashed, damage: event.damage })
@@ -178,8 +175,6 @@ export default function InheritanceRun({ session, product }) {
 
     const detach = attachInput(boxRef.current, {
       steer: (dir) => running() && apply(run.steer(dir)),
-      action: () => running() && apply(run.action()),
-      tapIsAction: () => run.tapIsAction(),
     })
 
     const loop = (now) => {

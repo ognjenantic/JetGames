@@ -112,18 +112,14 @@ export const GAMES = {
   'inheritance-run': {
     id: 'inheritance-run',
     rules:
-      'Vozilo samo juri napred kroz redove kapija. Skreni u kapiju koju želiš: svaka je odluka u C# kodu koja gradi klasu tvog vozila. Na kraju biraš završnicu: Launch() sa rampe ili Obstacles(), probijanje kroz zidove izuzetaka.',
+      'Vozilo samo juri napred. Prvo skretanjem biraš kapije: svaka gradi klasu tvog vozila u C# kodu. Zatim dolaze zidovi izuzetaka: skreni u rupu da ih izbegneš (combo), a udarac odnosi HP. Stigni do cilja.',
     controls: [
       { keys: ['←', '→'], label: 'Promena trake (ili A / D)' },
-      { keys: ['Space'], label: 'Boost u letu (ili ↑ / W)' },
-      { keys: ['Klik'], label: 'Tap ili swipe levo / desno' },
+      { keys: ['Klik'], label: 'Klik levo / desno na tabli' },
     ],
-    touch: [
-      { keys: ['Swipe'], label: 'Prevuci ili dodirni levo / desno za traku' },
-      { keys: ['Tap'], label: 'Boost u letu' },
-    ],
+    touch: [{ keys: ['Swipe', 'Tap'], label: 'Prevuci ili dodirni levo / desno za traku' }],
     // Dok najava ne ide preko panela sa kodom (CodePanel, od lg).
-    scoring: { comboLabel: 'Build', steps: 3, popup: 'terminal', dockInset: 'lg:right-[300px] xl:right-[340px]' },
+    scoring: { comboLabel: 'Clean', steps: 3, popup: 'terminal', dockInset: 'lg:right-[300px] xl:right-[340px]' },
     Component: lazy(() => import('./inheritance-run/index.jsx')),
     Summary: lazy(() => import('./inheritance-run/Summary.jsx')),
   },

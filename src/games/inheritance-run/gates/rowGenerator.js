@@ -1,23 +1,17 @@
-import { METHODS, METHOD_NAMES, csName } from '../vehicles/methods.js'
-import { ROOT, childrenOf, createVehicle } from '../vehicles/registry.js'
+import { METHODS, csName } from '../vehicles/methods.js'
+import { childrenOf, createVehicle } from '../vehicles/registry.js'
 
 /*
  * Generator redova kapija. Red je { id, z, kind, gates, bornAt }, a kapija
  * { id, lane, kind, code, title, hint, ... }:
- *   code    tekst na kapiji (C#), npr. ": SportsCar", "Turbo()", "base.Jump()"
+ *   code    tekst na kapiji (C#), npr. ": SportsCar", "SpeedUp()"
  *   hint    kratak pregled šta se menja ("Speed +4 · Armor −1"), izračunat na kopiji vozila
- *   kind    'inheritance' (target = id klase) ili 'method'
- *           (method = JS ime, mode = 'virtual' | 'override' | 'base')
+ *   kind    'inheritance' (target = id klase) ili 'method' (method = JS ime, virtual poziv)
  *
  * Red nasleđivanja nudi samo klase koje stvarno nasleđuju trenutnu klasu (iz registra).
  * Ako ih je manje od tri, slobodne trake su nasumične metode (ostaješ u istoj klasi i
  * pozoveš metodu). Zapečaćena klasa ili list stabla nemaju red nasleđivanja (gatePhase
- * tada pravi red metoda).
- *
- * Red metoda nudi tri metode. Ako trenutna klasa sama override-uje neku metodu, red
- * (sa verovatnoćom config.track.overridePairChance) nudi par `override X()` (izvršava
- * override) i `base.X()` (izvršava roditeljevu verziju), plus jednu drugu metodu.
- * Redosled kapija po trakama je uvek nasumičan, da bi igrač morao da čita.
+ * tada završava kapije). Redosled kapija po trakama je uvek nasumičan, da bi igrač morao da čita.
  */
 
 const STAT_LABEL = { speed: 'Speed', armor: 'Armor', mass: 'Mass', fuel: 'Fuel' }
@@ -72,65 +66,15 @@ export function createInheritanceRow({ vehicle, z, index, config, bornAt = 0 }) 
   }))
   const picked = shuffle(options).slice(0, config.lanes.length)
   for (const { js } of shuffle(METHODS).slice(0, config.lanes.length - picked.length)) {
-    picked.push(methodGate(vehicle, js, 'virtual', config))
+    picked.push(methodGate(vehicle, js, config))
   }
   return makeRow({ options: picked, index, z, kind: 'inheritance', bornAt, config })
 }
 
-/** Kapija metode: tekst prema načinu poziva i pregled efekta na kopiji vozila. */
-function methodGate(vehicle, method, mode, config) {
+/** Kapija metode (virtual poziv): tekst i pregled efekta na kopiji vozila. */
+function methodGate(vehicle, method, config) {
   const preview = vehicle.clone()
-  if (mode === 'base') preview.callBase(method)
-  else preview.call(method)
+  preview.call(method)
   const name = csName(method)
-  const code = mode === 'base' ? `base.${name}()` : mode === 'override' ? `override ${name}()` : `${name}()`
-  return { kind: 'method', method, mode, title: name, code, hint: hintFor(vehicle, preview, config) }
-}
-
-/** Red od tri metode (sa parom override / base kad klasa sama override-uje neku metodu). */
-export function createMethodRow({ vehicle, z, index, config, bornAt = 0 }) {
-  const own = vehicle.type === ROOT ? [] : METHOD_NAMES.filter((m) => Object.hasOwn(vehicle.type.prototype, m))
-  const options = []
-  if (own.length > 0 && Math.random() < config.track.overridePairChance) {
-    const method = own[Math.floor(Math.random() * own.length)]
-    options.push(methodGate(vehicle, method, 'override', config), methodGate(vehicle, method, 'base', config))
-  }
-  const used = new Set(options.map((o) => o.method))
-  for (const { js } of shuffle(METHODS)) {
-    if (options.length >= config.lanes.length) break
-    if (used.has(js)) continue
-    options.push(methodGate(vehicle, js, 'virtual', config))
-    used.add(js)
-  }
-  return makeRow({ options, index, z, kind: 'method', bornAt, config })
-}
-
-/**
- * Račvanje ka završnoj fazi: levo `Launch()`, u sredini `Auto()` (faza koju statistike
- * preporučuju), desno `Obstacles()`. Strane su uvek iste, da se ne čita u žurbi;
- * preporučena faza je označena zvezdicom.
- */
-export function createForkRow({ vehicle, z, index, bornAt = 0, recommended, config }) {
-  const star = (phase) => (phase === recommended ? '★ ' : '')
-  const launchPower = Math.round(vehicle.launchPower * 10) / 10
-  const durability = Math.round(vehicle.durability * 10) / 10
-  const options = [
-    { phase: 'launch', code: 'Launch()', hint: `${star('launch')}LaunchPower ${launchPower}` },
-    { phase: 'auto', code: 'Auto()', hint: `→ ${recommended === 'launch' ? 'Launch()' : 'Obstacles()'}` },
-    { phase: 'obstacles', code: 'Obstacles()', hint: `${star('obstacles')}Durability ${durability}` },
-  ]
-  return {
-    id: index,
-    z,
-    kind: 'fork',
-    bornAt,
-    recommended,
-    gates: options.map((option, i) => ({
-      ...option,
-      kind: 'phase',
-      title: option.code,
-      id: `${index}:${option.code}`,
-      lane: config.lanes[i],
-    })),
-  }
+  return { kind: 'method', method, title: name, code: `${name}()`, hint: hintFor(vehicle, preview, config) }
 }

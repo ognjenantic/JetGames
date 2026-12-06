@@ -1,33 +1,33 @@
 # Inheritance Run (Rider)
 
-Vozilo samo juri napred. Igrač skretanjem (←/→, A/D, swipe, tap) bira kapiju u redu.
-Kapije su C# odluke koje grade klasu vozila (nasleđivanje, pozivi metoda,
-`override X()` / `base.X()`). Posle poslednjeg reda dolazi račvanje na završnu fazu:
-`Launch()` (rampa i let, Space je boost) ili `Obstacles()` (zidovi 3D kocki, C# izuzeci,
-koje vozilo probija; skretanjem se bira koja kocka).
+Vozilo samo juri napred. Igrač skretanjem (←/→, A/D, swipe, tap) bira traku.
+Prvo do 3 reda kapija (`config.track.rows`): C# odluke koje grade klasu vozila
+(nasleđivanje; slobodne trake, kad klasa ima manje od tri deteta, su pozivi metoda).
+Kad je klasa list stabla (sealed), kapije se završe ranije. Zatim staza sa zidovima
+3D kocki (C# izuzeci) koji imaju rupe: skretanjem u rupu zid se izbegava (combo
+„Clean“), udarac odnosi HP. U rupi ponekad stoji pickup: `GC.Collect()` (+HP) ili
+`try { }` (štit za jedan izuzetak). Zidovi su sve gušći i vožnja sve brža do cilja.
 
-Statistike su četiri (Speed, Armor, Mass, Fuel), plus izvedena LaunchPower i Durability.
-Metode su četiri (SpeedUp, Turbo, AddArmor, Refuel). Raspored: 3 reda nasleđivanja i
-nasumično 0 ili 1 red metoda na nasumičnom mestu (`config.track.rows.method` je [min, max]);
-slobodne trake u redu nasleđivanja su nasumične metode.
+Statistike su četiri (Speed, Armor, Mass, Fuel), plus izvedena Durability (HP na stazi =
+`baseHp` + Durability; Fuel produžava stazu). Metode su tri (SpeedUp, AddArmor, Refuel).
 
 ## Struktura
 
 | Fajl | Šta radi |
 | --- | --- |
-| `config.js` | **Svi brojevi**: statistike i pomaci klasa, formule, broj redova, završne faze, skor |
-| `vehicles/Vehicle.js` | Koren hijerarhije: statistike, `launchPower`/`durability` (virtual), virtual metode, beleženje okvira poziva |
+| `config.js` | **Svi brojevi**: statistike i pomaci klasa, formula, broj redova, staza (`final.course`), skor |
+| `vehicles/Vehicle.js` | Koren hijerarhije: statistike, `durability` (virtual), virtual metode, beleženje okvira poziva |
 | `vehicles/types/*.js` | Izvedene klase (prava JS hijerarhija sa `extends` / `super`) |
 | `vehicles/registry.js` | Spisak klasa, roditelj/deca iz lanca prototipova, fabrika `createVehicle`, `validateRegistry` |
 | `vehicles/methods.js` | Metode koje kapije mogu da pozovu (JS ime i C# ime) |
 | `vehicles/codegen.js` | C# prikaz klase za code panel (iz registra, config-a i refleksije) |
-| `gates/rowGenerator.js` | Redovi kapija: nasleđivanje, metode, račvanje |
-| `run/` | `runController` (faze), `drive` (vožnja), `gatePhase`, `phaseManager`, `launchPhase`, `obstaclePhase`, `input` |
+| `gates/rowGenerator.js` | Red kapija: deca trenutne klase, slobodne trake su metode |
+| `run/` | `runController` (faze), `drive` (vožnja), `gatePhase`, `obstaclePhase` (staza), `phaseManager` (okviri čitanja svojstva), `input` |
 | `scoring/score.js` | Formula skora i knjiga poena (pregled na ekranu rezultata) |
-| `render/` | Canvas: staza, kapije i kamera (`renderer`), 3D tela (`solid`), glatko skaliran tekst (`text`), vozila (`vehicleArt`), završna faza, kocke i HUD (`finalArt`), boje C# koda (`syntax`) |
+| `render/` | Canvas: staza, kapije i kamera (`renderer`), 3D tela (`solid`), glatko skaliran tekst (`text`), vozila (`vehicleArt`), kocke, pickup-ovi i HUD staze (`finalArt`), boje C# koda (`syntax`) |
 | `ui/CodePanel.jsx` | Code panel: fajlovi lanca, istaknute izvršene linije, Frames, Variables |
 | `index.jsx` | Igra: povezuje kontroler, renderer, zvuk i skor sa sesijom kabineta |
-| `Summary.jsx` | Rezultat: obračun, hijerarhija, završna faza, pozvane metode |
+| `Summary.jsx` | Rezultat: obračun, hijerarhija, staza, pozvane metode |
 
 Logika (`run/`, `gates/`, `vehicles/`, `scoring/`) ne zna za React ni canvas. Sve može da se
 pokrene u Node-u (`createRunController(CONFIG)`, pa `update(dt)` i `steer(dir)`).
@@ -58,8 +58,8 @@ Primer: `Scooter : Bike`.
      }
 
      // Opciono: override svojstva (množilac iz config-a).
-     get launchPower() {
-       return super.launchPower * this.config.vehicles.Scooter.launch
+     get durability() {
+       return super.durability * this.config.vehicles.Scooter.durability
      }
    }
    ```
@@ -70,15 +70,15 @@ Primer: `Scooter : Bike`.
 3. **Config**: unos u `config.vehicles`:
 
    ```js
-   Scooter: { stats: { speed: -2, mass: -0.3, fuel: 3 }, launch: 1.1, methods: { refuel: { fuel: 2 } } },
+   Scooter: { stats: { speed: -2, mass: -0.3, fuel: 3 }, durability: 1.1, methods: { refuel: { fuel: 2 } } },
    ```
 
-   `stats` je pomak koji dodaje konstruktor. `launch` / `durability` su množioci za override
-   svojstava. `methods` ima po jedan pomak za svaku metodu koju klasa override-uje.
+   `stats` je pomak koji dodaje konstruktor. `durability` je množilac za override
+   svojstva. `methods` ima po jedan pomak za svaku metodu koju klasa override-uje.
 
 To je sve. Kapija `: Scooter` se sama pojavljuje u redu nasleđivanja kada je vozilo `Bike`.
-Code panel sam pravi `Scooter.cs` sa konstruktorom i override-ima, a `override Refuel()` /
-`base.Refuel()` par se sam nudi u redovima metoda. U dev modu `validateRegistry` javlja grešku
+Code panel sam pravi `Scooter.cs` sa konstruktorom i override-ima, a kapija `Refuel()` (slobodna
+traka) tada izvršava `Scooter.Refuel → Bike.Refuel → Vehicle.Refuel`. U dev modu `validateRegistry` javlja grešku
 ako fali unos u config-u, ako roditelj nije registrovan ili je `sealed`, ili ako override
 metode nema pomak.
 
@@ -96,18 +96,14 @@ kamera vidi zadnju stranu, krov i malo boka. Dodaci za crtanje u `render/vehicle
    `drift() { this.frame(Vehicle, 'drift', () => this.own(Vehicle, 'drift')) }`.
 3. `config.vehicles.Vehicle.methods`: pomak, npr. `drift: { armor: 1, speed: -1 }`.
 
-Redovi metoda je odmah nude, a code panel je prikazuje u `Vehicle.cs`.
+Slobodne trake je odmah nude, a code panel je prikazuje u `Vehicle.cs`. Metoda treba da
+menja statistiku koja na stazi nešto znači (Speed, Armor/Mass preko Durability-ja, Fuel).
 
-## Nova vrsta reda kapija
+## Nova vrsta izuzetka ili pickup-a
 
-1. `gates/rowGenerator.js`: funkcija `createXRow({ vehicle, z, index, config, bornAt })` koja
-   vraća `{ id, z, kind, bornAt, gates }`. Svaka kapija ima `{ id, lane, kind, code, title, hint }`
-   (`makeRow` meša kapije po trakama). Efekat kapije računaj na kopiji vozila (`vehicle.clone()`).
-2. `run/gatePhase.js`: u `createSchedule` ubaci novu vrstu u raspored, u `pushRow` napravi
-   red za nju, a u `pass` primeni kapiju i pošalji događaj.
-3. `config.track.rows`: broj redova nove vrste.
-4. `index.jsx`: obradi događaj (skor kroz `award(...)`, zvuk, efekat).
-   `render/renderer.js`: boja kapije u `gateColor`, ako treba posebna.
+`config.final.course.types` (ime, šteta, težina) i `config.final.course.pickups` (id, kod, opis,
+težina). Novi pickup dobija efekat u `passWall` u `run/obstaclePhase.js` i boju u `pickupColor`
+(`render/finalArt.js`).
 
 ## Skor
 

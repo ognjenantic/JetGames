@@ -52,16 +52,11 @@ export class RaceCar extends SportsCar {
     this.modify(config.vehicles.RaceCar.stats)
   }
 
-  /** Aerodinamika: na rampi krilo daje uzgon. */
-  get launchPower() {
-    return super.launchPower * this.config.vehicles.RaceCar.launch
-  }
-
-  /** Trkački turbo: najbrži, ali skida oklop. */
-  turbo() {
-    this.frame(RaceCar, 'turbo', () => {
-      super.turbo()
-      this.own(RaceCar, 'turbo')
+  /** Trkački motor: najbrži, ali skida oklop. */
+  speedUp() {
+    this.frame(RaceCar, 'speedUp', () => {
+      super.speedUp()
+      this.own(RaceCar, 'speedUp')
     })
   }
 }
@@ -76,12 +71,12 @@ export class DragRacer extends SportsCar {
     this.modify(config.vehicles.DragRacer.stats)
   }
 
-  /** Nitro: base.Turbo() dvaput, sa duplom cenom. */
-  turbo() {
-    this.frame(DragRacer, 'turbo', () => {
-      super.turbo()
-      super.turbo()
-      this.own(DragRacer, 'turbo')
+  /** Nitro: base.SpeedUp() dvaput, sa duplom cenom. */
+  speedUp() {
+    this.frame(DragRacer, 'speedUp', () => {
+      super.speedUp()
+      super.speedUp()
+      this.own(DragRacer, 'speedUp')
     })
   }
 }
@@ -138,10 +133,10 @@ export class RallyCar extends OffRoadCar {
     this.modify(config.vehicles.RallyCar.stats)
   }
 
-  /** Bez base: anti-lag turbo ne skida oklop (zamenjuje ponašanje). */
-  turbo() {
-    this.frame(RallyCar, 'turbo', () => {
-      this.own(RallyCar, 'turbo')
+  /** Bez base: rally oklop je lak, ne usporava (zamenjuje ponašanje). */
+  addArmor() {
+    this.frame(RallyCar, 'addArmor', () => {
+      this.own(RallyCar, 'addArmor')
     })
   }
 }
@@ -156,16 +151,11 @@ export class DuneBuggy extends OffRoadCar {
     this.modify(config.vehicles.DuneBuggy.stats)
   }
 
-  /** Lagan ram i dug hod opruga: odskoči sa rampe. */
-  get launchPower() {
-    return super.launchPower * this.config.vehicles.DuneBuggy.launch
-  }
-
-  /** Lak ram: turbo ga baci napred više nego teška kola. */
-  turbo() {
-    this.frame(DuneBuggy, 'turbo', () => {
-      super.turbo()
-      this.own(DuneBuggy, 'turbo')
+  /** Lak ram: ubrzanje ga baci napred više nego teška kola. */
+  speedUp() {
+    this.frame(DuneBuggy, 'speedUp', () => {
+      super.speedUp()
+      this.own(DuneBuggy, 'speedUp')
     })
   }
 }

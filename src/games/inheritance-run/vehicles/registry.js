@@ -58,7 +58,7 @@ export const tierOf = (type) => chainOf(type).length - 1
  * ranije pozive metoda (`history`), pa override-i nove klase važe i za stare izbore.
  */
 export function createVehicle(type, config, history = []) {
-  return new type(config).replay(history, getType)
+  return new type(config).replay(history)
 }
 
 /**

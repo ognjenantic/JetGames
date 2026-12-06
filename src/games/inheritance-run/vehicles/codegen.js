@@ -16,7 +16,6 @@ import { ROOT, chainOf, parentOf } from './registry.js'
 
 /** Svojstva koja klase smeju da override-uju: JS getter, C# ime, ključ množioca u config-u. */
 export const OVERRIDABLE = [
-  { js: 'launchPower', cs: 'LaunchPower', key: 'launch' },
   { js: 'durability', cs: 'Durability', key: 'durability' },
 ]
 
@@ -48,7 +47,7 @@ const deltaLines = (delta = {}, indent, member) =>
   }))
 
 function rootSource(config, chain) {
-  const { launchK, launchMass, durabilityMass } = config.formulas
+  const { durabilityMass } = config.formulas
   const own = config.vehicles.Vehicle
   const overridden = (prop) => chain.some((type) => overrides(type, prop))
   const lines = [
@@ -56,8 +55,6 @@ function rootSource(config, chain) {
     { text: '{' },
     ...Object.entries(STAT_NAMES).map(([key, name]) => ({ text: `${I}public float ${name} = ${csFloat(own.stats[key] ?? 0)};` })),
     { text: '' },
-    { text: `${I}public virtual float LaunchPower`, gutter: overridden('launchPower') ? 'overridden' : null, member: 'LaunchPower' },
-    { text: `${I}${I}=> Speed * ${csFloat(launchK)} / (Mass + ${csFloat(launchMass)});`, member: 'LaunchPower' },
     { text: `${I}public virtual float Durability`, gutter: overridden('durability') ? 'overridden' : null, member: 'Durability' },
     { text: `${I}${I}=> Armor + Mass * ${csFloat(durabilityMass)};`, member: 'Durability' },
   ]
@@ -128,7 +125,6 @@ export function statsOf(vehicle) {
     armor: round(vehicle.armor),
     mass: round(vehicle.mass),
     fuel: round(vehicle.fuel),
-    launchPower: round(vehicle.launchPower),
     durability: round(vehicle.durability),
   }
 }

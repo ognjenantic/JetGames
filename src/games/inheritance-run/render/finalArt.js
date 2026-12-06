@@ -1,10 +1,11 @@
 /*
- * Crtanje završne faze na stazi: rampa i oznake daljine (LAUNCH) i kocke-prepreke (OBSTACLES).
+ * Crtanje staze sa preprekama: kocke-prepreke (C# izuzeci), pickup-ovi u rupama zidova i HUD.
  * Koristi projekciju renderer-a (`P`: depthOf, sxOf, syOf, f, konstante kamere), pa ne
  * zna ništa o veličini canvasa. Samo čita view, ne menja stanje igre.
  */
 
-import { box, createView, shade } from './solid.js'
+import { box, createView, shade, sphere } from './solid.js'
+import { CODE_COLORS } from './syntax.js'
 import { MONO, drawText } from './text.js'
 
 export const CUBE = 0.82 // ivica kocke-prepreke (jedinice staze)
@@ -19,110 +20,10 @@ const alpha = (hex6, a) => {
 }
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 
-/** Rampa preko cele staze: površina koja se penje od tla do vrha, sa šarama upozorenja. */
-export function drawRamp(ctx, P, view, theme) {
-  const { ramp } = view.final
-  const near = -P.CAM_BACK + P.NEAR
-  const z1 = ramp.end - view.distance
-  if (z1 < near) return
-  const z0raw = ramp.start - view.distance
-  const z0 = Math.max(z0raw, near)
-  if (z0 > P.FAR) return
-  const h0 = ((z0 - z0raw) / (z1 - z0raw)) * ramp.height
-  const d0 = P.depthOf(z0)
-  const d1 = P.depthOf(z1)
-  const w = P.ROAD_HALF * 0.96
-
-  const corners = [
-    [P.sxOf(-w, d0), P.syOf(h0, d0)],
-    [P.sxOf(-w, d1), P.syOf(ramp.height, d1)],
-    [P.sxOf(w, d1), P.syOf(ramp.height, d1)],
-    [P.sxOf(w, d0), P.syOf(h0, d0)],
-  ]
-  ctx.save()
-  ctx.beginPath()
-  corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-  ctx.closePath()
-  const surface = ctx.createLinearGradient(0, corners[1][1], 0, corners[0][1])
-  surface.addColorStop(0, alpha(theme.via, 0.55))
-  surface.addColorStop(1, alpha(theme.panel, 0.95))
-  ctx.fillStyle = surface
-  ctx.fill()
-  ctx.clip()
-
-  // Poprečne šare na površini rampe (pomeraju se sa vožnjom, jer su deo rampe).
-  ctx.strokeStyle = alpha(theme.accent, 0.5)
-  for (let k = 1; k < 8; k++) {
-    const t = k / 8
-    const z = z0raw + (z1 - z0raw) * t
-    if (z < near) continue
-    const d = P.depthOf(z)
-    const y = P.syOf(ramp.height * t, d)
-    ctx.lineWidth = Math.max(1, (0.05 * P.f) / d)
-    ctx.beginPath()
-    ctx.moveTo(P.sxOf(-w, d), y)
-    ctx.lineTo(P.sxOf(w, d), y)
-    ctx.stroke()
-  }
-  ctx.restore()
-
-  // Neon ivice i vrh rampe.
-  ctx.save()
-  ctx.shadowColor = theme.accent
-  ctx.shadowBlur = 14
-  ctx.strokeStyle = theme.accent
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(...corners[0])
-  ctx.lineTo(...corners[1])
-  ctx.lineTo(...corners[2])
-  ctx.lineTo(...corners[3])
-  ctx.stroke()
-  ctx.restore()
-
-  if (view.final.mode === 'approach') {
-    ctx.save()
-    ctx.shadowColor = theme.accent
-    ctx.shadowBlur = 16
-    drawText(ctx, 'LAUNCH', P.sxOf(0, d1), P.syOf(ramp.height + 0.5, d1), (0.42 * P.f) / d1, { weight: 700, baseline: 'bottom', color: theme.accent })
-    ctx.restore()
-  }
-}
-
-/** Oznake daljine posle rampe: linija preko staze i broj metara (svakih 50 m jače). */
-export function drawMarkers(ctx, P, view, theme) {
-  const { takeoffZ, markerEvery } = view.final
-  const near = -P.CAM_BACK + P.NEAR
-  for (let m = markerEvery; m <= 600; m += markerEvery) {
-    const z = takeoffZ + m - view.distance
-    if (z < near) continue
-    if (z > P.FAR) break
-    const d = P.depthOf(z)
-    const major = m % 50 === 0
-    const y = P.syOf(0, d)
-    const fade = clamp01((P.FAR - z) / 30)
-    ctx.save()
-    ctx.globalAlpha = fade
-    ctx.strokeStyle = major ? theme.accent : alpha(theme.fg, 0.35)
-    ctx.lineWidth = major ? 2 : 1
-    ctx.beginPath()
-    ctx.moveTo(P.sxOf(-P.ROAD_HALF, d), y)
-    ctx.lineTo(P.sxOf(P.ROAD_HALF, d), y)
-    ctx.stroke()
-    drawText(ctx, `${m} m`, P.sxOf(-P.ROAD_HALF - 0.15, d), y, ((major ? 0.4 : 0.28) * P.f) / d, {
-      weight: major ? 700 : 500,
-      align: 'right',
-      baseline: 'bottom',
-      color: major ? theme.accent : alpha(theme.fg, 0.6),
-    })
-    ctx.restore()
-  }
-}
-
 /**
  * Prepreka: 3D kocka (C# izuzetak) u traci. Na strani okrenutoj vozilu je ime izuzetka
- * i koliko HP-a odnosi. `target` (0..1): kocka koju će vozilo probiti (u njegovoj traci,
- * u sledećem zidu) jače sija.
+ * i koliko HP-a odnosi. `target` (0..1): kocka u koju će vozilo udariti ako ne skrene
+ * (u njegovoj traci, u sledećem zidu) jače sija.
  */
 export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = {}) {
   const half = CUBE / 2
@@ -162,6 +63,41 @@ export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = 
   ctx.restore()
 }
 
+/**
+ * Pickup u rupi zida: lebdeća kugla koja se okreće i poskakuje, iznad nje kod
+ * (`GC.Collect()`, `try { }`) i efekat. Boja: lečenje tirkizna (metoda), štit plava (ključna reč).
+ */
+export const pickupColor = (pickup) => (pickup.id === 'shield' ? CODE_COLORS.keyword : CODE_COLORS.method)
+
+export function drawPickup(ctx, P, obstacle, z, { elapsed = 0, fade = 1, glow = true } = {}) {
+  const color = pickupColor(obstacle.pickup)
+  const hover = 0.55 + Math.sin(elapsed * 4 + obstacle.id) * 0.08
+  const v = createView(P, obstacle.lane, hover, z + CUBE / 2)
+  const r = 0.26
+  ctx.save()
+  ctx.globalAlpha = fade
+  if (glow) {
+    ctx.shadowColor = color
+    ctx.shadowBlur = 18
+  }
+  sphere(ctx, v, [0, 0, 0], r, color)
+  ctx.shadowBlur = 0
+  // Prsten oko kugle (okreće se): elipsa čija širina diše.
+  const [cx, cy] = v.p(0, 0, 0)
+  const px = v.scale(0)
+  ctx.strokeStyle = alpha('#ffffff', 0.7)
+  ctx.lineWidth = Math.max(1, px * 0.025)
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, px * r * 1.6 * Math.abs(Math.cos(elapsed * 3)) + 1, px * r * 0.45, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  const size = px * 0.2
+  if (size >= 5) {
+    drawText(ctx, obstacle.pickup.code, cx, cy - px * 0.62, size, { code: true, color: '#ffffff', maxWidth: px * 1.1 })
+    drawText(ctx, obstacle.pickup.hint, cx, cy - px * 0.42, size * 0.8, { weight: 700, color, maxWidth: px * 1.1 })
+  }
+  ctx.restore()
+}
+
 /** Komad razbijene kocke (renderer ih vodi kao čestice u svetu). */
 export function drawShard(ctx, P, shard, z, theme) {
   const half = shard.size / 2
@@ -181,19 +117,25 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r)
 }
 
+/** Visina HUD-a staze (px), da pregled na nebu (telefon uspravno) stane ispod njega. */
+export const hudHeight = (width) => {
+  const scale = hudScale(width)
+  return 14 * scale * 1.4 + 18 * scale * 4
+}
+const hudScale = (width) => Math.max(0.75, Math.min(1.2, width / 900))
+
 /**
- * HUD završne faze gore levo na tabli, kao mali Debug "Watches" panel:
- * LAUNCH: daljina, visina i preostali boost-ovi; OBSTACLES: HP traka i napredak staze.
+ * HUD staze gore levo na tabli, kao mali Debug "Watches" panel: HP traka, napredak
+ * staze i čisti prolazi zaredom (ili aktivan `try { }` štit).
  */
 export function drawFinalHud(ctx, view, theme, width) {
   const final = view.final
   if (!final) return
-  const scale = Math.max(0.75, Math.min(1.2, width / 900))
+  const scale = hudScale(width)
   const pad = 14 * scale
   const lineH = 18 * scale
   const w = 220 * scale
-  const rows = final.kind === 'launch' ? 3 : 2
-  const h = pad * 1.4 + lineH * (rows + 1)
+  const h = hudHeight(width)
   const x = 16 * scale
   const y = 16 * scale
 
@@ -201,7 +143,7 @@ export function drawFinalHud(ctx, view, theme, width) {
   roundRect(ctx, x, y, w, h, 8 * scale)
   ctx.fillStyle = alpha(theme.panel, 0.82)
   ctx.fill()
-  ctx.strokeStyle = alpha(final.kind === 'obstacles' && final.mode === 'wrecked' ? theme.danger : theme.accent, 0.45)
+  ctx.strokeStyle = alpha(final.mode === 'wrecked' ? theme.danger : theme.accent, 0.45)
   ctx.lineWidth = 1
   ctx.stroke()
 
@@ -209,9 +151,8 @@ export function drawFinalHud(ctx, view, theme, width) {
   ctx.font = `600 ${Math.round(11 * scale)}px ${MONO}`
   ctx.fillStyle = theme.accent
   ctx.textAlign = 'left'
-  const title = final.kind === 'launch' ? 'vehicle.Launch()' : 'vehicle.Obstacles()'
   let ty = y + pad * 0.7 + lineH / 2
-  ctx.fillText(title, x + pad, ty)
+  ctx.fillText('vehicle.Run()', x + pad, ty)
 
   const row = (label, value, color = theme.fg) => {
     ty += lineH
@@ -224,30 +165,25 @@ export function drawFinalHud(ctx, view, theme, width) {
     ctx.fillText(value, x + w - pad, ty)
   }
 
-  if (final.kind === 'launch') {
-    row('distance', `${Math.max(0, final.meters).toFixed(1)} m`, theme.accent)
-    row('height', `${final.height.toFixed(1)} m`)
-    const boostLabel = final.mode === 'air' ? '[Space]' : ''
-    row(`boost ${boostLabel}`, final.fuel > 0 ? '▮'.repeat(final.fuel) : '—', final.fuel > 0 ? theme.via : theme.muted)
-  } else {
-    ty += lineH
-    ctx.font = `${Math.round(12 * scale)}px ${MONO}`
-    ctx.textAlign = 'left'
-    ctx.fillStyle = theme.muted
-    ctx.fillText('HP', x + pad, ty)
-    const barX = x + pad + 30 * scale
-    const barW = w - pad * 2 - 30 * scale - 78 * scale
-    const share = clamp01(final.hp / final.maxHp)
-    roundRect(ctx, barX, ty - 3 * scale, barW, 6 * scale, 3 * scale)
-    ctx.fillStyle = alpha(theme.fg, 0.12)
-    ctx.fill()
-    roundRect(ctx, barX, ty - 3 * scale, Math.max(0.01, barW * share), 6 * scale, 3 * scale)
-    ctx.fillStyle = share > 0.35 ? theme.accent : theme.danger
-    ctx.fill()
-    ctx.textAlign = 'right'
-    ctx.fillStyle = share > 0.35 ? theme.fg : theme.danger
-    ctx.fillText(`${final.hp}/${final.maxHp}`, x + w - pad, ty)
-    row('progress', `${Math.round(final.progress * 100)}%`, theme.accent)
-  }
+  ty += lineH
+  ctx.font = `${Math.round(12 * scale)}px ${MONO}`
+  ctx.textAlign = 'left'
+  ctx.fillStyle = theme.muted
+  ctx.fillText('HP', x + pad, ty)
+  const barX = x + pad + 30 * scale
+  const barW = w - pad * 2 - 30 * scale - 78 * scale
+  const share = clamp01(final.hp / final.maxHp)
+  roundRect(ctx, barX, ty - 3 * scale, barW, 6 * scale, 3 * scale)
+  ctx.fillStyle = alpha(theme.fg, 0.12)
+  ctx.fill()
+  roundRect(ctx, barX, ty - 3 * scale, Math.max(0.01, barW * share), 6 * scale, 3 * scale)
+  ctx.fillStyle = share > 0.35 ? theme.accent : theme.danger
+  ctx.fill()
+  ctx.textAlign = 'right'
+  ctx.fillStyle = share > 0.35 ? theme.fg : theme.danger
+  ctx.fillText(`${final.hp}/${final.maxHp}`, x + w - pad, ty)
+  row('progress', `${Math.round(final.progress * 100)}%`, theme.accent)
+  if (final.shield) row('try { }', 'aktivan', CODE_COLORS.keyword)
+  else row('clean', final.streak > 0 ? `${final.streak} · x${final.multiplier}` : '—', final.streak > 0 ? theme.via : theme.muted)
   ctx.restore()
 }

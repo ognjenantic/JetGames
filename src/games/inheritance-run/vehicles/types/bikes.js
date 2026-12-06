@@ -33,11 +33,11 @@ export class Motorcycle extends Bike {
     this.modify(config.vehicles.Motorcycle.stats)
   }
 
-  /** Jak motor: još brže, ali se teže drži traka. */
-  turbo() {
-    this.frame(Motorcycle, 'turbo', () => {
-      super.turbo()
-      this.own(Motorcycle, 'turbo')
+  /** Jak motor: base.SpeedUp() pa još malo. */
+  speedUp() {
+    this.frame(Motorcycle, 'speedUp', () => {
+      super.speedUp()
+      this.own(Motorcycle, 'speedUp')
     })
   }
 }
@@ -93,11 +93,6 @@ export class Bmx extends Bike {
   constructor(config) {
     super(config)
     this.modify(config.vehicles.Bmx.stats)
-  }
-
-  /** Napravljen za skokove: sa rampe leti dalje od svega ostalog. */
-  get launchPower() {
-    return super.launchPower * this.config.vehicles.Bmx.launch
   }
 
   /** Bez base: pedale ubrzavaju bez trošenja goriva (zamenjuje ponašanje). */

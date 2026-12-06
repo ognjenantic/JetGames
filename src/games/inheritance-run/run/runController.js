@@ -2,13 +2,13 @@ import { statsOf } from '../vehicles/codegen.js'
 import { ROOT, createVehicle, tierOf, validateRegistry } from '../vehicles/registry.js'
 import { steer } from './drive.js'
 import { createGatePhase } from './gatePhase.js'
-import { createFinalPhase, propertyFrames } from './phaseManager.js'
+import { createObstaclePhase } from './obstaclePhase.js'
+import { propertyFrames } from './phaseManager.js'
 
 /*
  * RunController: vodi jednu vožnju kroz faze. Prvo faza kapija (gatePhase.js:
- * nasleđivanje, metode, račvanje), pa završna faza koju igrač izabere na račvanju
- * (launchPhase.js ili obstaclePhase.js, preko phaseManager.js). Ne zna za canvas
- * ni za React: update(dt), steer(dir) i action() vraćaju događaje, index.jsx ih
+ * nasleđivanje i pozivi metoda), pa staza sa preprekama (obstaclePhase.js). Ne zna za
+ * canvas ni za React: update(dt) i steer(dir) vraćaju događaje, index.jsx ih
  * prevodi u skor i zvuk, a renderer crta view().
  *
  * Deljeno stanje vožnje (`state`) menjaju faze: vozilo (instanca klase iz registra),
@@ -19,8 +19,8 @@ import { createFinalPhase, propertyFrames } from './phaseManager.js'
  *   { type: 'gate', row, gate }           prolazak kroz kapiju
  *   { type: 'evolve', from, to, tier }    vozilo je postalo izvedena klasa
  *   { type: 'call', gate, frames }        pozvana metoda (frames: okviri izvršenih implementacija)
- *   { type: 'fork', gate, phase, recommended, frames }   početak završne faze
- *   + događaji završne faze (takeoff, boost, marker, land, stopped / smash, wreck, course-clear)
+ *   { type: 'course', frames, hp, length }   početak staze (frames: čitanje vehicle.Durability)
+ *   + događaji staze (dodge, smash, blocked, pickup, wreck, course-clear)
  *   { type: 'done', reason }              vožnja je gotova ('completed' ili 'failed')
  */
 export function createRunController(config) {
@@ -34,7 +34,7 @@ export function createRunController(config) {
     lane: 0, // ciljna traka
     x: 0, // stvarni bočni položaj, sustiže traku
     vx: 0, // bočna brzina (za naginjanje vozila)
-    y: 0, // visina vozila iznad tla (rampa, let)
+    y: 0, // visina vozila iznad tla (crtanje; vozilo je uvek na tlu)
     speed: Math.max(config.run.minSpeed, vehicle.speed),
     changedAt: -10, // kada je vozilo poslednji put promenilo klasu (za animaciju)
   }
@@ -42,32 +42,28 @@ export function createRunController(config) {
   let final = null
   let done = false
 
-  /** Kraj vožnje po događaju završne faze. */
-  const DONE = { stopped: 'completed', 'course-clear': 'completed', wreck: 'failed' }
+  /** Kraj vožnje po događaju staze. */
+  const DONE = { 'course-clear': 'completed', wreck: 'failed' }
 
   return {
     steer(dir) {
-      if (done || final?.tapIsAction()) return []
+      if (done) return []
       return steer(state, dir, config)
     },
 
-    /** Akcija (Space / ↑ / tap u vazduhu): boost u LAUNCH fazi. */
-    action() {
-      return done || !final ? [] : final.action()
-    },
-
-    /** Da li tap trenutno znači akciju (boost), a ne skretanje. */
-    tapIsAction: () => Boolean(final?.tapIsAction()),
-
     update(dt) {
-      if (done) return []
       state.elapsed += dt
+      if (done) {
+        // Posle kraja vozilo i dalje ide (kroz cilj, ili se uništeno zaustavlja), bez događaja.
+        final?.update(dt)
+        return []
+      }
       if (!final) {
         const events = gates.update(dt)
-        const fork = events.find((e) => e.type === 'fork')
-        if (fork) {
-          final = createFinalPhase(fork.phase, state, config)
-          fork.frames = propertyFrames(state.vehicle, fork.phase === 'launch' ? 'launchPower' : 'durability')
+        if (events.some((e) => e.type === 'gates-done')) {
+          final = createObstaclePhase(state, config)
+          const { hp, length } = final.view()
+          events.push({ type: 'course', frames: propertyFrames(state.vehicle, 'durability'), hp, length })
         }
         return events
       }
