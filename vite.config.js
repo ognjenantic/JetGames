@@ -23,7 +23,9 @@ function lanAddress() {
 export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss()],
   // Dev server je dostupan i sa telefona u istoj mreži (npr. http://192.168.1.20:5173).
-  server: { host: true },
+  // /api (globalni leaderboard) ide na `npm run dev:api` (wrangler pages dev sa lokalnom D1 bazom).
+  // Bez njega aplikacija radi, a leaderboard je samo offline.
+  server: { host: true, proxy: { '/api': 'http://localhost:8788' } },
   define: {
     // Samo u razvoju; produkcioni build ne zna (i ne treba da zna) adresu računara.
     'import.meta.env.VITE_LAN_HOST': JSON.stringify(command === 'serve' ? lanAddress() : ''),

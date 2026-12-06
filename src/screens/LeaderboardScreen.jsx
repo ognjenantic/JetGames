@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import { sfx } from '../audio/sfx.js'
 import { PRODUCTS, getProduct } from '../data/products.js'
@@ -20,12 +20,20 @@ const OVERALL = 'overall'
 export default function LeaderboardScreen() {
   const goToMenu = useAppStore((s) => s.goToMenu)
   const currentProductId = useAppStore((s) => s.productId)
-  const entries = useLeaderboardStore((s) => s.entries)
+  const board = useLeaderboardStore((s) => s.board)
+  const status = useLeaderboardStore((s) => s.status)
   const nickname = useLeaderboardStore((s) => s.nickname)
+  const refresh = useLeaderboardStore((s) => s.refresh)
+  useEffect(() => {
+    refresh()
+  }, [refresh])
 
   const [tab, setTab] = useState(currentProductId ?? OVERALL)
   const product = tab === OVERALL ? null : getProduct(tab)
-  const rows = product ? topForGame(entries, product.gameId) : topOverall(entries)
+  const rows = product ? topForGame(board, product.gameId) : topOverall(board)
+  // Prvo učitavanje bez keša: umesto „Još nema rezultata“ ide „Učitavanje…“.
+  const loading = rows.length === 0 && (status === 'idle' || status === 'loading')
+  const isMe = (name) => nickname !== '' && name.toLowerCase() === nickname.toLowerCase()
 
   return (
     <ProductTheme product={product} className="h-full animate-screen-in overflow-y-auto">
@@ -33,7 +41,7 @@ export default function LeaderboardScreen() {
         <Panel neon className="flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
           <div className="flex flex-col gap-1">
             <p className="arcade-text text-[11px]">
-              <span className="glow-fill">High scores</span>
+              <span className="glow-fill">Global high scores</span>
             </p>
             <h1 className="glitch-in text-2xl font-bold tracking-tight sm:text-3xl">Leaderboard</h1>
           </div>
@@ -54,7 +62,17 @@ export default function LeaderboardScreen() {
             {product ? `Najbolji rezultati za ${product.name}.` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
           </p>
 
-          {rows.length === 0 ? (
+          {status === 'offline' && (
+            <p role="status" className="-mt-3 text-xs text-fg-unused">
+              Globalna lista trenutno nije dostupna, prikazan je poslednji poznati spisak.
+            </p>
+          )}
+
+          {loading ? (
+            <div className="grid place-items-center rounded-lg border border-dashed border-line py-12 text-center">
+              <p className="animate-pulse text-sm text-fg-muted">Učitavanje…</p>
+            </div>
+          ) : rows.length === 0 ? (
             <div className="grid place-items-center gap-1 rounded-lg border border-dashed border-line py-12 text-center">
               <p className="font-semibold">Još nema rezultata</p>
               <p className="text-sm text-fg-muted">
@@ -68,7 +86,7 @@ export default function LeaderboardScreen() {
                   key={`${row.nickname}-${row.date ?? index}`}
                   style={{ animationDelay: `${index * 45}ms` }}
                   className={`row-in flex h-10 items-center gap-3 rounded-md px-2 sm:gap-4 sm:px-3 transition-colors duration-100 ${
-                    row.nickname === nickname ? 'bg-selection' : index === 0 ? 'leader-first' : 'hover:bg-raised'
+                    isMe(row.nickname) ? 'bg-selection' : index === 0 ? 'leader-first' : 'hover:bg-raised'
                   }`}
                 >
                   <span

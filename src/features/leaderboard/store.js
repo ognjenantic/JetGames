@@ -1,71 +1,84 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { GAME_IDS, nicknameError, normalizeNickname, scoreError } from './rules.js'
 
-const KEPT_PER_GAME = 50
 export const TOP_N = 10
+const API = '/api/scores'
+const TIMEOUT = 8000 // ms
+
+const emptyBoard = () => ({ games: Object.fromEntries(GAME_IDS.map((id) => [id, []])), overall: [] })
+
+async function request(init) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT)
+  try {
+    const response = await fetch(API, { ...init, signal: controller.signal })
+    const data = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(data?.error ?? 'Globalna lista trenutno nije dostupna. Pokušaj ponovo.')
+    if (!data) throw new Error('Neispravan odgovor servera.')
+    return data
+  } catch (error) {
+    if (error.name === 'AbortError' || error instanceof TypeError) {
+      throw new Error('Globalna lista trenutno nije dostupna. Proveri vezu i pokušaj ponovo.', { cause: error })
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /*
- * Leaderboard se čuva lokalno (localStorage). Ako kasnije dođe backend,
- * menja se samo ovaj fajl: ostatak aplikacije koristi submitScore i selektore ispod.
+ * Globalni leaderboard (Cloudflare Pages Function functions/api/scores.js + D1).
+ * Lokalno se pamte samo nadimak i poslednja preuzeta lista (`board`), da se lista vidi i bez mreže.
+ * `status`: 'idle' (još nije učitano), 'loading', 'ready' (lista je sveža), 'offline' (server nedostupan, prikazan keš).
  */
 export const useLeaderboardStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
       nickname: '',
-      entries: {}, // { [gameId]: [{ nickname, score, date }] } sortirano opadajuće
+      board: emptyBoard(),
+      status: 'idle',
 
-      setNickname: (nickname) => set({ nickname }),
+      /** Preuzima globalnu listu; greška ostavlja keš i prebacuje u 'offline'. */
+      refresh: async () => {
+        if (get().status === 'loading') return
+        set({ status: 'loading' })
+        try {
+          const data = await request({ headers: { Accept: 'application/json' } })
+          set({ board: { ...emptyBoard(), ...data, games: { ...emptyBoard().games, ...data.games } }, status: 'ready' })
+        } catch {
+          set({ status: 'offline' })
+        }
+      },
 
-      submitScore: (gameId, nickname, score) =>
-        set((state) => {
-          const list = [...(state.entries[gameId] ?? []), { nickname, score, date: Date.now() }]
-            .sort((a, b) => b.score - a.score)
-            .slice(0, KEPT_PER_GAME)
-          return { nickname, entries: { ...state.entries, [gameId]: list } }
-        }),
+      /** Upisuje rezultat; vraća { rank, best } ili baca Error sa porukom za prikaz. */
+      submitScore: async (gameId, rawNickname, score) => {
+        const nickname = normalizeNickname(rawNickname)
+        const invalid = nicknameError(nickname) ?? scoreError(gameId, score)
+        if (invalid) throw new Error(invalid)
+        set({ nickname })
+        const result = await request({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ gameId, nickname, score }),
+        })
+        set({ status: 'idle' })
+        get().refresh()
+        return result
+      },
     }),
     {
       name: 'jetbrains-leaderboard',
-      version: 2,
-      // v2: CLion igra Shortcut Hero je zamenjena Malloc Tower-om; stari rezultati ne bi smeli da ulaze u ukupnu listu.
-      migrate: (state, version) => {
-        if (version < 2 && state?.entries) {
-          const entries = { ...state.entries }
-          delete entries['shortcut-hero']
-          return { ...state, entries }
-        }
-        return state
-      },
+      version: 3,
+      partialize: ({ nickname, board }) => ({ nickname, board }),
+      // v3: lista je globalna; stari lokalni rezultati (`entries`) se brišu, nadimak ostaje.
+      migrate: (state) => ({ nickname: state?.nickname ?? '', board: emptyBoard() }),
     },
   ),
 )
 
 /** Top lista jedne igre. */
-export const topForGame = (entries, gameId, limit = TOP_N) =>
-  (entries[gameId] ?? []).slice(0, limit)
+export const topForGame = (board, gameId, limit = TOP_N) => (board.games?.[gameId] ?? []).slice(0, limit)
 
-/** Ukupna lista: zbir najboljih rezultata igrača po svakoj igri. */
-export function topOverall(entries, limit = TOP_N) {
-  const totals = new Map()
-  for (const list of Object.values(entries)) {
-    const best = new Map()
-    for (const { nickname, score } of list) {
-      best.set(nickname, Math.max(best.get(nickname) ?? 0, score))
-    }
-    for (const [nickname, score] of best) {
-      totals.set(nickname, (totals.get(nickname) ?? 0) + score)
-    }
-  }
-  return [...totals]
-    .map(([nickname, score]) => ({ nickname, score }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-}
-
-/** Lični rekord igrača u jednoj igri (0 ako nema rezultata). */
-export const personalBest = (entries, gameId, nickname) =>
-  Math.max(0, ...(entries[gameId] ?? []).filter((e) => e.nickname === nickname).map((e) => e.score))
-
-/** Plasman (1 = prvi) koji bi dati skor imao u igri. */
-export const rankFor = (entries, gameId, score) =>
-  (entries[gameId] ?? []).filter((e) => e.score > score).length + 1
+/** Ukupna lista: zbir najboljih rezultata igrača po svakoj igri (računa server). */
+export const topOverall = (board, limit = TOP_N) => (board.overall ?? []).slice(0, limit)

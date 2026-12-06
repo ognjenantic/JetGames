@@ -81,9 +81,19 @@ async function main() {
         await shot(`game-${id}`)
       }
       if (!only) {
-        await page.eval(store(`finishGame({ gameId: 'malloc-tower', score: 1234, reason: 'timeout', summary: null })`))
+        await page.eval(store(`finishGame({ gameId: 'inheritance-run', score: 1234, reason: 'timeout', summary: null })`))
         await sleep(1500)
         await shot('results')
+        // Poslednja igra je Rider (inheritance-run). Upis nadimka: sa `npm run dev:api` plasman, bez njega poruka o grešci (oba stanja moraju da stanu).
+        await page.eval(`(() => {
+          const input = document.querySelector('#nickname')
+          const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+          setValue.call(input, 'mobile_check')
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          setTimeout(() => input.form.requestSubmit(), 50)
+        })()`)
+        await sleep(1500)
+        await shot('results-saved')
         await page.eval(store('openLeaderboard()'))
         await sleep(900)
         await shot('leaderboard')

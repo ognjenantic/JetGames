@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { SCREEN, useAppStore } from './app/store.js'
 import { useSoundtrack } from './audio/useSoundtrack.js'
 import { getProduct } from './data/products.js'
 import { useGraphicsStore } from './features/graphics/store.js'
+import { useLeaderboardStore } from './features/leaderboard/store.js'
 import { getGame } from './games/registry.js'
 import BannerScreen from './screens/BannerScreen.jsx'
 import GameScreen from './screens/GameScreen.jsx'
@@ -24,6 +26,11 @@ export default function App() {
   const product = getProduct(productId)
   const game = product && getGame(product.gameId)
   useSoundtrack(screen, product?.gameId)
+
+  // Globalni leaderboard se preuzima odmah pri pokretanju (HI-SCORE u meniju, „Hi“ u igri).
+  useEffect(() => {
+    useLeaderboardStore.getState().refresh()
+  }, [])
 
   return (
     <ProductTheme product={product} className={`relative isolate h-full overflow-hidden ${lite ? 'gfx-lite' : ''}`}>

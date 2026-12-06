@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import { topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
 import GamePicker from '../features/quick-play/GamePicker.jsx'
@@ -25,8 +25,13 @@ export default function MenuScreen() {
   const revealProduct = useAppStore((s) => s.revealProduct)
   const openLeaderboard = useAppStore((s) => s.openLeaderboard)
   const openShare = useAppStore((s) => s.openShare)
-  const entries = useLeaderboardStore((s) => s.entries)
-  const leader = topOverall(entries, 1)[0] ?? null
+  const board = useLeaderboardStore((s) => s.board)
+  const leader = topOverall(board, 1)[0] ?? null
+  // Globalna lista se osvežava svaki put kad se vrati u meni (HI-SCORE).
+  const refreshLeaderboard = useLeaderboardStore((s) => s.refresh)
+  useEffect(() => {
+    refreshLeaderboard()
+  }, [refreshLeaderboard])
   // Bubanj je stao: bljesak preko celog ekrana (key ga pokreće ispočetka).
   const [landed, setLanded] = useState(0)
   const onLand = (product) => {

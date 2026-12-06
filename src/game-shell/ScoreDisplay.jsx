@@ -37,7 +37,7 @@ export default function ScoreDisplay({ session, gameId, scoring = {} }) {
   const score = useStore(session, (s) => s.score)
   const scoreEvent = useStore(session, (s) => s.scoreEvent)
   const shown = useRollingNumber(score)
-  const best = useLeaderboardStore((s) => topForGame(s.entries, gameId, 1)[0]?.score ?? 0)
+  const best = useLeaderboardStore((s) => topForGame(s.board, gameId, 1)[0]?.score ?? 0)
   const negative = scoreEvent.points < 0
   const record = best > 0 && score > best
 
