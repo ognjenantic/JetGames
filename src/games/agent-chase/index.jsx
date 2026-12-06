@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { sfx } from '../../audio/sfx.js'
+import { attachSwipe } from '../../game-shell/swipe.js'
 import { HEART_PATH } from '../../ui/icons.jsx'
 
 const logoUrls = import.meta.glob('../../assets/agents/*.svg', { eager: true, query: '?url', import: 'default' })
@@ -60,9 +61,12 @@ const MAZES = [
     '#######################',
   ],
 ]
+// Na uspravnoj tabli (telefon) lavirinti se transponuju (13x23), pa i sva polja ispod (start, kućice, tokeni).
+let mazes = MAZES
 let maze = MAZES[0]
-const ROWS = MAZES[0].length
-const COLS = MAZES[0][0].length
+let ROWS = MAZES[0].length
+let COLS = MAZES[0][0].length
+const transpose = (rows) => Array.from(rows[0], (_, x) => rows.map((row) => row[x]).join(''))
 
 const PLAYER_START = { x: 11, y: 9 }
 /*
@@ -143,6 +147,10 @@ const TASK_POINTS = 10
 const chainMultiplier = (chain) => 1 + Math.floor(chain / CHAIN_STEP)
 const INTRO_TIME = 1.6 // s
 const HUD_HEIGHT = 84 // na punoj veličini; manja tabla dobija manji HUD (hudScale)
+// Telefon: polje ne sme biti sitno. Ako ceo lavirint ne staje sa ovolikim poljima, kamera prati
+// igrača i vidi se oko ZOOM_VIEW polja po kraćoj strani table (polje najviše MAX_ZOOM_CELL px).
+const ZOOM_VIEW = 8
+const MAX_ZOOM_CELL = 46
 const LATE_TURN = 0.3 // skretanje pritisnuto do ovoliko polja posle raskršća važi za to raskršće
 const FONT = '600 13px "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
 const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
@@ -208,6 +216,16 @@ export default function AgentChase({ session, product }) {
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
 
+    // Uspravna tabla: lavirint se okreće za celu partiju (x <-> y), da polja ne budu sitna.
+    const portrait = height > width * 1.15
+    const flip = (p) => (portrait ? { x: p.y, y: p.x } : p)
+    mazes = portrait ? MAZES.map(transpose) : MAZES
+    ROWS = mazes[0].length
+    COLS = mazes[0][0].length
+    const start = flip(PLAYER_START)
+    const powerSpots = POWER_SPOTS.map(flip)
+    const agentDefs = AGENTS.map((a) => ({ ...a, home: flip(a.home), corner: flip(a.corner) }))
+
     // Željeni pravac igrača; menja se tasterima, primenjuje se na prvom raskršću.
     let want = { dx: 0, dy: 0 }
     const KEYMAP = {
@@ -227,6 +245,11 @@ export default function AgentChase({ session, product }) {
       want = dir
     }
     window.addEventListener('keydown', onKeyDown)
+    // Telefon: prevlačenje prstom po tabli zadaje pravac.
+    const SWIPE_DIRS = { left: KEYMAP.ArrowLeft, right: KEYMAP.ArrowRight, up: KEYMAP.ArrowUp, down: KEYMAP.ArrowDown }
+    const detachSwipe = attachSwipe(canvas, (dir) => {
+      want = SWIPE_DIRS[dir]
+    })
 
     const stats = { tasks: 0, hits: 0, levels: 0, powerups: 0, caught: 0 }
     let tasks // Set "x,y" preostalih zadataka
@@ -244,35 +267,35 @@ export default function AgentChase({ session, product }) {
     let chainTime = 0 // preostalo vreme lanca, s
     let invulnerable = 0
     let flash = 0
-    let dist = distanceMap(PLAYER_START.x, PLAYER_START.y)
+    let dist = distanceMap(start.x, start.y)
     let distKey = ''
     let facing = { dx: 0, dy: -1 } // poslednji pravac kretanja igrača (za Gemini i Copilot)
-    let guardTarget = PLAYER_START // zadatak najbliži igraču (za Junie)
+    let guardTarget = start // zadatak najbliži igraču (za Junie)
     let modeIndex = 0
     let modeTime = MODE_SCHEDULE[0].time
     let last = performance.now()
     let frame
 
     const fillTasks = () => {
-      powers = new Set(POWER_SPOTS.filter((s) => !isWall(s.x, s.y)).map((s) => `${s.x},${s.y}`))
+      powers = new Set(powerSpots.filter((s) => !isWall(s.x, s.y)).map((s) => `${s.x},${s.y}`))
       tasks = new Set()
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           const key = `${x},${y}`
-          if (maze[y][x] === '.' && !(x === PLAYER_START.x && y === PLAYER_START.y) && !powers.has(key)) tasks.add(key)
+          if (maze[y][x] === '.' && !(x === start.x && y === start.y) && !powers.has(key)) tasks.add(key)
         }
       }
       homeDist = {}
-      for (const a of AGENTS) {
+      for (const a of agentDefs) {
         const home = nearestOpen(a.home)
         homeDist[a.name] = distanceMap(home.x, home.y)
       }
     }
 
     const resetPositions = () => {
-      player = makeEntity(PLAYER_START)
+      player = makeEntity(start)
       want = { dx: 0, dy: 0 }
-      agents = AGENTS.map((a) => ({
+      agents = agentDefs.map((a) => ({
         ...a,
         ...makeEntity(nearestOpen(a.home)),
         home: nearestOpen(a.home),
@@ -311,7 +334,7 @@ export default function AgentChase({ session, product }) {
       images[a.logo] = img
     }
 
-    maze = MAZES[0]
+    maze = mazes[0]
     fillTasks()
     resetPositions()
 
@@ -600,7 +623,7 @@ export default function AgentChase({ session, product }) {
           session.getState().addScore(LEVEL_BONUS, `Level clear +${LEVEL_BONUS}`, { at: playerAt() })
           session.getState().setSummary({ ...stats })
           sfx.play('complete')
-          maze = MAZES[level % MAZES.length]
+          maze = mazes[level % mazes.length]
           fillTasks()
           resetPositions()
           intro = INTRO_TIME
@@ -627,8 +650,25 @@ export default function AgentChase({ session, product }) {
 
     const layout = () => {
       const hud = HUD_HEIGHT * hudScale()
-      const cell = Math.floor(Math.min((width - 24) / COLS, (height - hud - 12) / ROWS))
-      return { cell, ox: (width - cell * COLS) / 2, oy: hud + (height - hud - cell * ROWS) / 2 }
+      const viewW = width - 24
+      const viewH = height - hud - 12
+      const fit = Math.floor(Math.min(viewW / COLS, viewH / ROWS))
+      const zoom = Math.floor(Math.min(MAX_ZOOM_CELL, Math.min(viewW, viewH) / ZOOM_VIEW))
+      const cell = Math.max(fit, zoom)
+      const p = player ? posOf(player) : { x: COLS / 2, y: ROWS / 2 }
+      // Po osi: lavirint koji staje je centriran; veći prati igrača, ali ivica lavirinta ne ulazi u kadar.
+      const axis = (start, view, cells, at, centered) => {
+        const size = cell * cells
+        if (size <= view) return centered(size)
+        return Math.min(start, Math.max(start + view - size, start + view / 2 - (at + 0.5) * cell))
+      }
+      return {
+        cell,
+        hud,
+        zoomed: cell > fit,
+        ox: axis(12, viewW, COLS, p.x, (size) => (width - size) / 2),
+        oy: axis(hud, viewH, ROWS, p.y, (size) => hud + (height - hud - size) / 2),
+      }
     }
 
     const drawAgent = (a, cell, ox, oy) => {
@@ -738,9 +778,38 @@ export default function AgentChase({ session, product }) {
       ctx.restore()
     }
 
+    // Zadato skretanje (swipe ili taster) koje čeka raskršće: mala strelica ispred kursora,
+    // da se na telefonu vidi da je pokret prihvaćen.
+    const drawQueuedTurn = (cell, ox, oy) => {
+      if (!(want.dx || want.dy) || (want.dx === player.dx && want.dy === player.dy)) return
+      const { x, y } = posOf(player)
+      const cx = ox + (x + 0.5 + want.dx * 0.62) * cell
+      const cy = oy + (y + 0.5 + want.dy * 0.62) * cell
+      const s = cell * 0.16
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(Math.atan2(want.dy, want.dx))
+      ctx.globalAlpha = 0.75
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.moveTo(s, 0)
+      ctx.lineTo(-s * 0.6, s)
+      ctx.lineTo(-s * 0.6, -s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+
     const draw = () => {
       ctx.clearRect(0, 0, width, height)
-      const { cell, ox, oy } = layout()
+      const { cell, ox, oy, hud, zoomed } = layout()
+      // Kada kamera prati igrača, lavirint se ne crta preko HUD-a.
+      ctx.save()
+      if (zoomed) {
+        ctx.beginPath()
+        ctx.rect(0, hud - 4, width, height - hud + 4)
+        ctx.clip()
+      }
 
       // Zidovi.
       ctx.fillStyle = 'rgba(57,59,64,0.9)'
@@ -781,6 +850,8 @@ export default function AgentChase({ session, product }) {
 
       for (const a of agents) drawAgent(a, cell, ox, oy)
       drawPlayer(cell, ox, oy)
+      drawQueuedTurn(cell, ox, oy)
+      ctx.restore()
 
       if (flash > 0) {
         ctx.fillStyle = `rgba(255, 77, 94, ${flash * 0.25})`
@@ -846,9 +917,10 @@ export default function AgentChase({ session, product }) {
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      detachSwipe()
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [session, product])
 
-  return <canvas ref={canvasRef} className="block h-full w-full" />
+  return <canvas ref={canvasRef} className="block h-full w-full touch-none select-none" />
 }

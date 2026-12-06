@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useAppStore } from '../app/store.js'
 import QuickMenu from '../features/dev/QuickMenu.jsx'
 import { topOverall, useLeaderboardStore } from '../features/leaderboard/store.js'
+import SiteQr from '../features/share/SiteQr.jsx'
 import TripleReel from '../features/slot/TripleReel.jsx'
 import SlotReel from '../features/slot/SlotReel.jsx'
 import AudioControls from '../ui/AudioControls.jsx'
+import GraphicsToggle from '../ui/GraphicsToggle.jsx'
 import IconButton from '../ui/IconButton.jsx'
 import { TrophyIcon } from '../ui/icons.jsx'
 import Kbd from '../ui/Kbd.jsx'
@@ -36,66 +38,100 @@ export default function MenuScreen() {
   const [machine, setMachine] = useState(false)
 
   return (
-    <div className="relative flex h-full animate-screen-in flex-col items-center justify-center gap-8">
+    <div className="relative h-full animate-screen-in overflow-x-hidden overflow-y-auto">
       {import.meta.env.DEV && <QuickMenu />}
 
-      {/* HI-SCORE kao na arkadnom kabinetu: najbolji ukupni rezultat. */}
-      {leader && (
-        <div className="absolute top-4 left-4 flex items-baseline gap-3 rounded-lg border border-line-strong bg-panel/70 px-3 py-1.5 font-mono text-xs">
-          <span className="arcade-text text-[10px]">Hi-score</span>
-          <span className="font-bold text-fg tabular-nums">{leader.score}</span>
-          <span className="max-w-32 truncate text-fg-muted">{leader.nickname}</span>
+      {/*
+        Raspored je kolona: gornja traka (HI-SCORE, zvuk, leaderboard), sadržaj i donja traka (efekti).
+        Trake su u toku stranice, ne preko nje, pa se ni na jednom ekranu ne preklapaju sa logom,
+        bubnjem ili SPIN dugmetom; ako sve ne stane, ekran se skroluje.
+        Sadržaj: uspravno naslov iznad bubnja; nizak ekran (telefon položeno) naslov levo, bubanj desno.
+        Bubanj se smanjuje sa visinom ekrana (.slot-fit).
+      */}
+      <div className="flex min-h-full flex-col">
+        <div className="flex items-start justify-between gap-3 p-3 sm:p-4">
+          {/* HI-SCORE kao na arkadnom kabinetu: najbolji ukupni rezultat. */}
+          {leader ? (
+            <div className="flex items-baseline gap-2 rounded-lg border border-line-strong bg-panel/70 px-2.5 py-1.5 font-mono text-xs sm:gap-3 sm:px-3">
+              <span className="arcade-text text-[10px]">Hi-score</span>
+              <span className="font-bold text-fg tabular-nums">{leader.score}</span>
+              <span className="hidden max-w-32 truncate text-fg-muted min-[420px]:inline">{leader.nickname}</span>
+            </div>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-0.5">
+            <AudioControls />
+            <IconButton
+              label="Leaderboard"
+              // Bez fokusa posle klika, da Space ne bi otvorio leaderboard umesto da zavrti bubanj.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openLeaderboard}
+            >
+              <TrophyIcon />
+            </IconButton>
+          </div>
         </div>
-      )}
 
-      <div className="absolute top-4 right-4 flex items-center gap-0.5">
-        <AudioControls />
-        <IconButton
-          label="Leaderboard"
-          // Bez fokusa posle klika, da Space ne bi otvorio leaderboard umesto da zavrti bubanj.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={openLeaderboard}
-        >
-          <TrophyIcon />
-        </IconButton>
-      </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-2 sm:gap-8 short:flex-row short:gap-10">
+          <div className="flex flex-col items-center gap-5">
+            <header className="flex flex-col items-center gap-3 text-center">
+              {jetbrainsLogo ? (
+                <h1>
+                  <img
+                    src={jetbrainsLogo}
+                    alt="JetBrains"
+                    className="logo-glow h-12 w-auto max-w-[80vw] select-none sm:h-16 short:h-10"
+                    draggable={false}
+                  />
+                </h1>
+              ) : (
+                <h1 className="text-5xl font-bold tracking-tight">
+                  Jet<span className="text-accent-gradient">Brains</span>
+                </h1>
+              )}
+              <p className="text-sm text-fg-muted sm:text-base">
+                {machine ? 'Veži tri ista u liniji' : 'Zavrti i otkrij svoj JetBrains proizvod'}
+              </p>
+            </header>
+            <PressSpace className="hidden short:pointer-fine:flex" />
+          </div>
 
-      <header className="flex flex-col items-center gap-3 text-center">
-        {jetbrainsLogo ? (
-          <h1>
-            <img
-              src={jetbrainsLogo}
-              alt="JetBrains"
-              className="logo-glow h-16 w-auto select-none"
-              draggable={false}
+          <div className="slot-fit relative">
+            {machine ? (
+              <TripleReel
+                previousId={productId}
+                onLand={onLand}
+                onResult={onResult}
+                onClose={() => setMachine(false)}
+              />
+            ) : (
+              <SlotReel previousId={productId} onLand={onLand} onResult={onResult} onMachine={() => setMachine(true)} />
+            )}
+            {/* QR kod ka sajtu desno od bubnja (skeniraj sa kabineta i igraj na telefonu); na telefonu nema smisla. */}
+            <SiteQr
+              className={`absolute top-1/2 left-full ml-14 hidden ${machine ? '-translate-y-1/2 tall:lg:flex' : 'slot-qr tall:md:flex'}`}
             />
-          </h1>
-        ) : (
-          <h1 className="text-5xl font-bold tracking-tight">
-            Jet<span className="text-accent-gradient">Brains</span>
-          </h1>
-        )}
-        <p className="text-base text-fg-muted">
-          {machine ? 'Veži tri ista u liniji' : 'Zavrti i otkrij svoj JetBrains proizvod'}
-        </p>
-      </header>
+          </div>
 
-      {machine ? (
-        <TripleReel
-          previousId={productId}
-          onLand={onLand}
-          onResult={onResult}
-          onClose={() => setMachine(false)}
-        />
-      ) : (
-        <SlotReel previousId={productId} onLand={onLand} onResult={onResult} onMachine={() => setMachine(true)} />
-      )}
+          {/* Na telefonu nema Space-a: SPIN je dugme. */}
+          <PressSpace className="hidden tall:pointer-fine:flex" />
+        </div>
 
-      <p className="flex items-center gap-2.5 text-xs text-fg-muted">
-        <span className="arcade-text blink-arcade">Press</span> <Kbd>Space</Kbd>
-      </p>
+        <div className="flex justify-end p-3 sm:p-4">
+          <GraphicsToggle />
+        </div>
+      </div>
 
       {landed > 0 && <span key={landed} aria-hidden="true" className="screen-flash" />}
     </div>
+  )
+}
+
+function PressSpace({ className }) {
+  return (
+    <p className={`items-center gap-2.5 text-xs text-fg-muted ${className}`}>
+      <span className="arcade-text blink-arcade">Press</span> <Kbd>Space</Kbd>
+    </p>
   )
 }

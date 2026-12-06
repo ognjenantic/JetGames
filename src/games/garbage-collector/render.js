@@ -719,6 +719,12 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
 
     explode,
 
+    /** X u koordinatama prozora → x sveta (dodir na telefonu). */
+    worldX(clientX) {
+      const rect = canvas.getBoundingClientRect()
+      return (clientX - rect.left - ox) / scale
+    },
+
     /** Tačka sveta (960x600) u koordinatama prozora, za iskakuće oznake GameShell-a. */
     clientPoint(x, y) {
       const rect = canvas.getBoundingClientRect()

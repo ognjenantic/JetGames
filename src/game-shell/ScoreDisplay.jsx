@@ -44,19 +44,19 @@ export default function ScoreDisplay({ session, gameId, scoring = {} }) {
   return (
     <div className="flex items-center gap-4 font-mono tabular-nums">
       <div className="flex flex-col items-center leading-none">
-        <span className="text-[10px] font-semibold tracking-[0.3em] text-fg-muted uppercase">
+        <span className="text-[10px] font-semibold tracking-[0.3em] text-fg-muted uppercase short:hidden">
           {scoring.scoreLabel ?? 'Score'}
         </span>
         <span
           key={scoreEvent.id}
-          className={`score-main text-3xl font-extrabold lg:text-4xl ${
+          className={`score-main text-3xl font-extrabold lg:text-4xl short:text-2xl ${
             scoreEvent.id === 0 ? '' : negative ? 'score-main-hit' : 'score-main-punch'
           }`}
         >
           {formatScore(shown, scoring.format)}
         </span>
         <span
-          className={`mt-1 text-[10px] tracking-widest uppercase ${record ? 'animate-pulse font-bold text-accent' : 'text-fg-unused'}`}
+          className={`mt-1 text-[10px] tracking-widest uppercase short:hidden ${record ? 'animate-pulse font-bold text-accent' : 'text-fg-unused'}`}
         >
           {record ? 'Novi rekord' : `Hi ${formatScore(best, scoring.format)}`}
         </span>

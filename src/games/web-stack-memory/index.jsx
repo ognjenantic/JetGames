@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
 import { FLAWLESS_BONUS, comboMultiplier, createEngine, peekDuration } from './engine.js'
 import { SYNTAX } from './stack.js'
+import { PORTRAIT_QUERY, useMediaQuery } from '../../ui/useMediaQuery.js'
 
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')
 const FIND_USAGES_KEYS = IS_MAC ? ['⌥', 'F7'] : ['Alt', 'F7']
@@ -19,6 +20,7 @@ const PEEK_DELAY = 350 // ms između nove table i "indeksiranja", da se vidi okr
 export default function WebStackMemory({ session, product }) {
   const [engine] = useState(createEngine)
   const [view, setView] = useState(() => engine.snapshot())
+  const portrait = useMediaQuery(PORTRAIT_QUERY)
   const [last, setLast] = useState(null) // poslednji pronađeni par, za statusnu traku
   const controlsRef = useRef(null)
 
@@ -147,16 +149,18 @@ export default function WebStackMemory({ session, product }) {
     }
   }, [engine, session])
 
-  const rows = Math.ceil(view.cards.length / view.cols)
+  // Uspravan ekran (telefon): manje kolona, više redova (12 → 3x4, 16 → 4x4, 20 → 4x5).
+  const cols = portrait ? (view.cards.length <= 12 ? 3 : 4) : view.cols
+  const rows = Math.ceil(view.cards.length / cols)
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 p-3 md:p-6">
+      <div className="min-h-0 flex-1 p-2 sm:p-3 md:p-6">
         <div
           key={view.round}
           className="mx-auto grid h-full max-w-6xl animate-pop-in gap-2 md:gap-3"
           style={{
-            gridTemplateColumns: `repeat(${view.cols}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
           }}
         >
@@ -312,12 +316,12 @@ function CodeFace({ tech }) {
 
 function StatusBar({ view, last, onFindUsages }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 short:h-8 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {view.phase === 'peek' ? (
           <span className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-            <span className="text-fg">Indexing…</span>
+            <span className="truncate text-fg">Indexing…</span>
             <span className="hidden text-fg-unused md:inline">zapamti parove</span>
           </span>
         ) : last ? (
@@ -326,9 +330,9 @@ function StatusBar({ view, last, onFindUsages }) {
               <>
                 <span className="text-accent">✓</span>
                 <TechIcon tech={last.tech} size="h-4 w-4 rounded text-[8px]" />
-                <span className="text-fg">{last.tech.name}</span>
-                <span className="text-fg-unused">↔</span>
-                <span className="truncate text-fg">{last.tech.file}</span>
+                <span className="truncate text-fg">{last.tech.name}</span>
+                <span className="hidden text-fg-unused sm:inline">↔</span>
+                <span className="hidden truncate text-fg sm:inline">{last.tech.file}</span>
               </>
             ) : (
               <>
@@ -354,10 +358,11 @@ function StatusBar({ view, last, onFindUsages }) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={onFindUsages}
           disabled={view.charges === 0}
-          className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1 transition-colors duration-150 enabled:hover:border-accent/60 enabled:hover:text-fg disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 transition-colors duration-150 enabled:hover:border-accent/60 enabled:hover:text-fg disabled:opacity-40"
         >
-          Find Usages
-          <span className="text-accent">{FIND_USAGES_KEYS.join(IS_MAC ? '' : '+')}</span>
+          <span className="hidden sm:inline">Find Usages</span>
+          <span className="sm:hidden">Usages</span>
+          <span className="hidden text-accent pointer-fine:inline">{FIND_USAGES_KEYS.join(IS_MAC ? '' : '+')}</span>
           <span className="flex gap-0.5">
             {Array.from({ length: 3 }, (_, index) => (
               <span

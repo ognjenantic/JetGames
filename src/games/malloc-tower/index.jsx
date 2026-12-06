@@ -176,7 +176,7 @@ export default function MallocTower({ session, product }) {
 function StatusBar({ hud }) {
   const { last } = hud
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 font-mono text-xs text-fg-muted md:h-12 md:px-5">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 font-mono text-xs text-fg-muted md:h-12 short:h-8 md:px-5">
       <span className="flex min-w-0 items-center gap-2">
         {last ? (
           <span key={`${last.text}${last.detail}`} className="flex min-w-0 animate-pop-in items-center gap-2">

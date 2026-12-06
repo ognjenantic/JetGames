@@ -3,7 +3,7 @@ import { PACKAGES } from './packages.js'
 /*
  * Logika Python Snake-a, bez React-a i DOM-a.
  *
- * Tabla je mreža COLS x ROWS. Zmija se pomera korak po korak, a između
+ * Tabla je mreža cols x rows (podrazumevano COLS x ROWS, uspravno na telefonu obrnuto). Zmija se pomera korak po korak, a između
  * koraka se pozicije interpoliraju (from -> to), pa crtanje izgleda glatko.
  * update() vraća niz događaja; komponenta ih pretvara u skor, zvuk i efekte.
  *
@@ -46,8 +46,8 @@ const random = (min, max) => min + Math.random() * (max - min)
 const pick = (items) => items[Math.floor(Math.random() * items.length)]
 const same = (a, b) => a.x === b.x && a.y === b.y
 
-export function createEngine() {
-  const startY = Math.floor(ROWS / 2)
+export function createEngine({ cols = COLS, rows = ROWS } = {}) {
+  const startY = Math.floor(rows / 2)
   let body = Array.from({ length: START_LENGTH }, (_, i) => ({ x: 5 - i, y: startY }))
   let from = body.map((cell) => ({ ...cell }))
   let dir = DIRS.right
@@ -73,7 +73,7 @@ export function createEngine() {
   function freeCell() {
     const head = body[0]
     for (let attempt = 0; attempt < 200; attempt++) {
-      const cell = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) }
+      const cell = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * rows) }
       if (body.some((part) => same(part, cell))) continue
       if (items.some((item) => same(item, cell))) continue
       // Ne ispred same glave: igrač mora da ima vremena da reaguje.
@@ -126,7 +126,7 @@ export function createEngine() {
 
   /** Šta je na polju `head` za zmiju koja je trenutno `body`: null, 'wall' ili 'tail'. */
   function collision(head) {
-    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) return 'wall'
+    if (head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows) return 'wall'
     // Rep se pomera u istom koraku, pa ulazak na njegovo mesto nije sudar (osim kad zmija raste).
     const blocking = grow > 0 ? body : body.slice(0, -1)
     return blocking.some((part) => same(part, head)) ? 'tail' : null

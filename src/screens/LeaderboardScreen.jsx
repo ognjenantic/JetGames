@@ -28,64 +28,66 @@ export default function LeaderboardScreen() {
   const rows = product ? topForGame(entries, product.gameId) : topOverall(entries)
 
   return (
-    <ProductTheme product={product} className="grid h-full animate-screen-in place-items-center p-8">
-      <Panel neon className="flex w-full max-w-3xl flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <p className="arcade-text text-[11px]">High scores</p>
-          <h1 className="glitch-in text-3xl font-bold tracking-tight">Leaderboard</h1>
-        </div>
-
-        <div className="-mx-7 flex overflow-x-auto border-b border-line px-7" role="tablist">
-          <TabButton active={tab === OVERALL} onClick={() => setTab(OVERALL)}>
-            Ukupno
-          </TabButton>
-          {PRODUCTS.map((p) => (
-            <TabButton key={p.id} active={tab === p.id} onClick={() => setTab(p.id)}>
-              <ProductLogo product={p} size={16} />
-              {p.name}
-            </TabButton>
-          ))}
-        </div>
-
-        <p className="-mt-2 text-sm text-fg-muted">
-          {product ? `Najbolji rezultati za ${product.name}.` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
-        </p>
-
-        {rows.length === 0 ? (
-          <div className="grid place-items-center gap-1 rounded-lg border border-dashed border-line py-12 text-center">
-            <p className="font-semibold">Još nema rezultata</p>
-            <p className="text-sm text-fg-muted">
-              {product ? `Odigraj ${product.name} i uđi na listu.` : 'Odigraj prvu partiju i uđi na listu.'}
-            </p>
+    <ProductTheme product={product} className="h-full animate-screen-in overflow-y-auto">
+      <div className="flex min-h-full items-center justify-center px-3 py-16 sm:px-8">
+        <Panel neon className="flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
+          <div className="flex flex-col gap-1">
+            <p className="arcade-text text-[11px]">High scores</p>
+            <h1 className="glitch-in text-2xl font-bold tracking-tight sm:text-3xl">Leaderboard</h1>
           </div>
-        ) : (
-          <ol key={tab} className="flex flex-col gap-0.5 font-mono text-sm">
-            {rows.map((row, index) => (
-              <li
-                key={`${row.nickname}-${row.date ?? index}`}
-                style={{ animationDelay: `${index * 45}ms` }}
-                className={`row-in flex h-10 items-center gap-4 rounded-md px-3 transition-colors duration-100 ${
-                  row.nickname === nickname ? 'bg-selection' : index === 0 ? 'leader-first' : 'hover:bg-raised'
-                }`}
-              >
-                <span
-                  className={`grid size-6 place-items-center rounded-md text-xs font-bold ${MEDALS[index] ?? 'bg-raised text-fg-muted'}`}
-                >
-                  {index + 1}
-                </span>
-                <span className="flex-1 truncate font-sans font-semibold">{row.nickname}</span>
-                <span className={`font-bold text-accent tabular-nums ${index === 0 ? 'score-main text-xl' : 'text-lg'}`}>
-                  {row.score}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
 
-        <Button variant="ghost" className="self-start" onClick={goToMenu}>
-          Nazad
-        </Button>
-      </Panel>
+          <div className="-mx-5 flex overflow-x-auto overscroll-x-contain border-b [scrollbar-width:none] border-line px-5 sm:-mx-7 sm:px-7" role="tablist">
+            <TabButton active={tab === OVERALL} onClick={() => setTab(OVERALL)}>
+              Ukupno
+            </TabButton>
+            {PRODUCTS.map((p) => (
+              <TabButton key={p.id} active={tab === p.id} onClick={() => setTab(p.id)}>
+                <ProductLogo product={p} size={16} />
+                {p.name}
+              </TabButton>
+            ))}
+          </div>
+
+          <p className="-mt-2 text-sm text-fg-muted">
+            {product ? `Najbolji rezultati za ${product.name}.` : 'Zbir najboljih rezultata igrača po svakoj igri.'}
+          </p>
+
+          {rows.length === 0 ? (
+            <div className="grid place-items-center gap-1 rounded-lg border border-dashed border-line py-12 text-center">
+              <p className="font-semibold">Još nema rezultata</p>
+              <p className="text-sm text-fg-muted">
+                {product ? `Odigraj ${product.name} i uđi na listu.` : 'Odigraj prvu partiju i uđi na listu.'}
+              </p>
+            </div>
+          ) : (
+            <ol key={tab} className="flex flex-col gap-0.5 font-mono text-sm">
+              {rows.map((row, index) => (
+                <li
+                  key={`${row.nickname}-${row.date ?? index}`}
+                  style={{ animationDelay: `${index * 45}ms` }}
+                  className={`row-in flex h-10 items-center gap-3 rounded-md px-2 sm:gap-4 sm:px-3 transition-colors duration-100 ${
+                    row.nickname === nickname ? 'bg-selection' : index === 0 ? 'leader-first' : 'hover:bg-raised'
+                  }`}
+                >
+                  <span
+                    className={`grid size-6 place-items-center rounded-md text-xs font-bold ${MEDALS[index] ?? 'bg-raised text-fg-muted'}`}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="flex-1 truncate font-sans font-semibold">{row.nickname}</span>
+                  <span className={`font-bold text-accent tabular-nums ${index === 0 ? 'score-main text-xl' : 'text-lg'}`}>
+                    {row.score}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <Button variant="ghost" className="self-start" onClick={goToMenu}>
+            Nazad
+          </Button>
+        </Panel>
+      </div>
     </ProductTheme>
   )
 }

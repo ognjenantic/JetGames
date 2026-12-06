@@ -218,7 +218,7 @@ export default function InheritanceRun({ session, product }) {
 function StatusBar({ info, lane, stamp }) {
   const parent = info.files.length > 1 ? info.files[info.files.length - 2].id : null
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 font-mono text-xs text-fg-muted md:h-12 md:px-5">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 font-mono text-xs text-fg-muted md:h-12 short:h-8 md:px-5">
       <span key={stamp} className="animate-pop-in truncate">
         <span style={{ color: CODE_COLORS.keyword }}>{info.sealed ? 'sealed class' : 'class'}</span>{' '}
         <span style={{ color: CODE_COLORS.type }}>{info.id}</span>

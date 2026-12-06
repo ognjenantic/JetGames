@@ -135,6 +135,7 @@ const makeBunkers = () =>
 export function createEngine() {
   const player = { x: WORLD_W / 2, alive: true, invuln: 0, flash: 0 }
   const keys = { left: false, right: false, fire: false }
+  let target = null // x sveta ka kome kolektor ide (prst na telefonu), null = tasteri
   let lastDir = 0 // poslednji pritisnut pravac (-1 levo, 1 desno), kad se drže oba
   let fireBuffer = 0
   let shots = []
@@ -306,9 +307,15 @@ export function createEngine() {
     player.invuln = Math.max(0, player.invuln - dt)
     player.flash = Math.max(0, player.flash - dt)
     if (!player.alive) return
-    const dir = keys.left && keys.right ? lastDir : (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
     const half = PLAYER_W / 2 + 6
-    player.x = clamp(player.x + dir * PLAYER_SPEED * dt, half, WORLD_W - half)
+    if (target !== null) {
+      // Dodir: kolektor ide ka prstu istom brzinom kao sa tastera, bez preletanja cilja.
+      const reach = PLAYER_SPEED * dt
+      player.x = clamp(player.x + clamp(target - player.x, -reach, reach), half, WORLD_W - half)
+    } else {
+      const dir = keys.left && keys.right ? lastDir : (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
+      player.x = clamp(player.x + dir * PLAYER_SPEED * dt, half, WORLD_W - half)
+    }
     cooldown -= dt
     const salvo = volley()
     const limit = (powers.rapid > 0 ? MAX_SHOTS * 2 : MAX_SHOTS) * salvo.length
@@ -808,6 +815,11 @@ export function createEngine() {
   spawnWave()
 
   return {
+    /** Telefon: x sveta ka kome kolektor ide (null kada prst nije na tabli). */
+    setTarget(x) {
+      target = x
+    },
+
     setKeys(next) {
       for (const [key, down] of Object.entries(next)) {
         if (down && !keys[key]) {

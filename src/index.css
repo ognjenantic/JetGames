@@ -24,6 +24,13 @@
   font-display: swap;
 }
 
+/*
+ * Visina ekrana (telefon položeno je nizak ekran): `short:` do 540 px visine, `tall:` iznad.
+ * Širinu pokrivaju obični sm/md/lg, a dodir `pointer-coarse:` / `pointer-fine:`.
+ */
+@custom-variant short (@media (max-height: 540px));
+@custom-variant tall (@media (min-height: 541px));
+
 /* Statični tokeni: neutralne boje IDE Dark teme, fontovi, easing, animacije. */
 @theme {
   --font-sans: 'JetBrains Sans', Inter, system-ui, -apple-system, sans-serif;
@@ -639,9 +646,51 @@
 }
 
 html,
-body,
-#root {
+body {
   height: 100%;
+}
+
+/*
+ * Visina aplikacije prati vidljivi deo ekrana: na telefonu 100dvh (bez trake browsera),
+ * a --app-height (main.jsx, iz visualViewport) i iznad sistemske tastature (Query Racer na iOS-u).
+ */
+#root {
+  height: var(--app-height, 100dvh);
+}
+
+/*
+ * Bubanj u meniju se smanjuje sa visinom ekrana (dimenzije su u px, pa ceo kabinet ide kroz zoom),
+ * da na telefonu stane zajedno sa naslovom i SPIN dugmetom.
+ */
+@media (max-height: 860px) {
+  .slot-fit {
+    zoom: 0.86;
+  }
+}
+@media (max-height: 740px) {
+  .slot-fit {
+    zoom: 0.74;
+  }
+}
+@media (max-height: 540px) {
+  .slot-fit {
+    zoom: 0.66;
+  }
+}
+@media (max-height: 420px) {
+  .slot-fit {
+    zoom: 0.58;
+  }
+}
+@media (max-width: 359px) {
+  .slot-fit {
+    zoom: 0.7;
+  }
+}
+
+/* QR kod pored običnog bubnja: poravnat sa sredinom kabineta (ispod je još SPIN dugme). */
+.slot-qr {
+  transform: translateY(calc(-50% - 44px));
 }
 
 body {
@@ -650,6 +699,11 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  /* Telefon: bez povlačenja za osvežavanje, zumiranja duplim dodirom i plavog bljeska na dodir. */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

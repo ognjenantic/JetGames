@@ -38,8 +38,15 @@ export default function App() {
       </div>
       {/* Meni i igra imaju prekidače zvuka u svom toolbar-u; ostali ekrani ovde, u uglu. */}
       {screen !== SCREEN.MENU && screen !== SCREEN.GAME && <AudioControls className="fixed top-4 right-4 z-20" />}
-      {/* Kvalitet efekata: dole desno na svim ekranima osim igre (tamo je u dijalogu pauze, da ne pokriva tablu). */}
-      {screen !== SCREEN.GAME && <GraphicsToggle className="fixed right-4 bottom-4 z-[110]" />}
+      {/*
+        Kvalitet efekata: u meniju je u donjoj traci menija (u toku stranice, da se ne preklapa), u igri
+        u dijalogu pauze, a na ostalim ekranima dole desno, samo kada ima mesta (ne na telefonu).
+      */}
+      {screen !== SCREEN.GAME && screen !== SCREEN.MENU && (
+        <div className="fixed right-4 bottom-4 z-[110] hidden sm:block short:hidden">
+          <GraphicsToggle />
+        </div>
+      )}
     </ProductTheme>
   )
 }

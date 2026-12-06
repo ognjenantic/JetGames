@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { sfx } from '../../audio/sfx.js'
 import { EXECUTE, QUERY_BONUS, accuracy, createEngine, wpm } from './engine.js'
 import { SQL_COLORS, highlight } from './queries.js'
+import { TOUCH_QUERY, useMediaQuery } from '../../ui/useMediaQuery.js'
 
 const FLOW_LOST = 20 // od ovolikog niza se prekid posebno javlja
 
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')
-const EXECUTE_LABEL = IS_MAC ? '⌘↵' : 'Ctrl+Enter'
+// Telefon nema Ctrl+Enter: upit se izvršava dugmetom ▶ (toolbar ili oznaka na kraju upita).
+const IS_TOUCH = window.matchMedia?.('(pointer: coarse)').matches ?? false
+// iOS (i iPadOS, koji se predstavlja kao Mac): programski fokus ne otvara tastaturu, samo dodir.
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const EXECUTE_LABEL = IS_TOUCH ? '▶ Run' : IS_MAC ? '⌘↵' : 'Ctrl+Enter'
 const NEXT_QUERY_DELAY = 800 // ms koliko se vidi rezultat pre sledećeg upita
 const LOG_VISIBLE = 2 // poslednja izvršavanja u Output panelu
 
@@ -59,6 +64,20 @@ export default function QueryRacer({ session }) {
   const [flash, setFlash] = useState(0) // broj grešaka, za ponovno pokretanje trešnje kursora
   const [log, setLog] = useState([]) // izvršeni upiti za Output panel
 
+  // Telefon: sistemska tastatura preko skrivenog polja (pressRef prima znakove iz njega i iz dugmeta „Run“).
+  const touch = useMediaQuery(TOUCH_QUERY)
+  const pressRef = useRef(() => {})
+  const inputRef = useRef(null)
+  const [keyboard, setKeyboard] = useState(false)
+  const gameStatus = useStore(session, (s) => s.status)
+
+  // Telefon: čim partija krene, fokus ide u polje za unos i Android sam otvori tastaturu.
+  // Na iOS-u bi polje dobilo fokus bez tastature (pa bi dugme nestalo), zato tamo čeka dodir
+  // na dugme „Otvori tastaturu“ ili na editor.
+  useEffect(() => {
+    if (touch && !IS_IOS && gameStatus === 'running') inputRef.current?.focus({ preventScroll: true })
+  }, [touch, gameStatus])
+
   // Re-render jednom u sekundi, za živi WPM.
   const secondsLeft = useStore(session, (s) => Math.ceil(s.timeLeft))
   const duration = useStore(session, (s) => s.duration)
@@ -93,8 +112,15 @@ export default function QueryRacer({ session }) {
         return
       }
       // Bez podrazumevanog ponašanja: Space skroluje, ' i / otvaraju Quick Find u Firefox-u.
+      // Na telefonu to sprečava i da isti znak stigne još jednom kroz skriveno polje.
       event.preventDefault()
-      if (event.repeat || session.getState().status !== 'running') return
+      if (event.repeat) return
+      press(key)
+    }
+
+    /** Jedan taster: znak, '\n' ili EXECUTE (sa tastature, sistemske tastature ili dugmeta „Run“). */
+    function press(key) {
+      if (session.getState().status !== 'running') return
 
       // Ne čeka se pauza posle izvršavanja: ko već kuca dalje, odmah dobija sledeći upit.
       if (nextTimer !== null && key !== EXECUTE && !advance()) return
@@ -137,9 +163,11 @@ export default function QueryRacer({ session }) {
       setView(engine.snapshot())
     }
 
+    pressRef.current = press
     window.addEventListener('keydown', onKeyDown)
     return () => {
       clearTimeout(nextTimer)
+      pressRef.current = () => {}
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [engine, session])
@@ -156,7 +184,13 @@ export default function QueryRacer({ session }) {
 
   return (
     <div className="flex h-full flex-col">
-      <TabBar query={query} index={view.index} total={view.total} />
+      <TabBar
+        query={query}
+        index={view.index}
+        total={view.total}
+        canRun={phase === 'ready'}
+        onRun={() => pressRef.current(EXECUTE)}
+      />
       <div className="h-0.5 shrink-0 bg-line/60">
         <div
           className="h-full bg-accent transition-[width] duration-150 ease-out-soft"
@@ -166,12 +200,38 @@ export default function QueryRacer({ session }) {
 
       {/* Font prati prostor: najduži red (~60 znakova) staje po širini, a ceo upit po visini. */}
       <div
-        className="grid min-h-0 flex-1 place-items-center overflow-hidden px-3 py-4 md:px-6 md:py-8"
+        className="relative grid min-h-0 flex-1 place-items-center overflow-hidden px-2 py-3 sm:px-3 sm:py-4 md:px-6 md:py-8"
         style={{ containerType: 'size' }}
+        // Fokus na klik (ne na pointerdown), jer mousedown posle dodira inače vraća fokus na body.
+        onClick={() => touch && inputRef.current?.focus()}
       >
+        {touch && (
+          <SoftKeyboardInput
+            inputRef={inputRef}
+            onKey={(key) => pressRef.current(key)}
+            onFocusChange={setKeyboard}
+          />
+        )}
+        {touch && !keyboard && gameStatus === 'running' && (
+          <button
+            type="button"
+            // Fokus mora da se desi u samom dodiru, inače iOS ne otvara tastaturu.
+            onClick={(event) => {
+              event.stopPropagation()
+              inputRef.current?.focus()
+            }}
+            className="glow-button absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center gap-2.5 rounded-xl bg-accent px-5 py-3.5 font-sans text-base font-semibold whitespace-nowrap text-ink shadow-2xl shadow-black/60"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+              <path d="M6 9.5h1M9.5 9.5h1M13 9.5h1M16.5 9.5h1M6 12.5h1M9.5 12.5h1M13 12.5h1M16.5 12.5h1M8 15.5h8" strokeLinecap="round" />
+            </svg>
+            Otvori tastaturu
+          </button>
+        )}
         <div
           key={view.index}
-          className="w-full max-w-4xl animate-pop-in font-mono text-[length:clamp(12px,min(2.3cqi,5cqh),20px)] leading-[1.9]"
+          className="w-full max-w-4xl animate-pop-in font-mono text-[length:clamp(11px,min(2.3cqi,5cqh),20px)] leading-[1.9]"
         >
           <Line number={1}>
             <span className="italic" style={{ color: SQL_COLORS.comment }}>
@@ -203,7 +263,9 @@ export default function QueryRacer({ session }) {
                   </span>
                 )
               })}
-              {n === lines.length - 1 && phase !== 'typing' && <ExecuteChip phase={phase} status={status} />}
+              {n === lines.length - 1 && phase !== 'typing' && (
+                <ExecuteChip phase={phase} status={status} onRun={() => pressRef.current(EXECUTE)} />
+              )}
             </Line>
           ))}
         </div>
@@ -227,7 +289,8 @@ function Line({ number, current = false, children }) {
       <span className={`w-[3.2em] shrink-0 pr-[1.2em] text-right text-[0.7em] select-none ${current ? 'text-fg-muted' : 'text-fg-unused'}`}>
         {number}
       </span>
-      <code className="min-w-0 whitespace-pre">{children}</code>
+      {/* Uzak ekran (telefon): dugačak red se prelama umesto da izađe iz editora. */}
+      <code className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</code>
     </div>
   )
 }
@@ -244,7 +307,7 @@ function Cursor({ wrong, shake, newline, children }) {
 }
 
 /** Posle poslednjeg znaka: poziv na izvršavanje, pa rezultat. */
-function ExecuteChip({ phase, status }) {
+function ExecuteChip({ phase, status, onRun }) {
   if (phase === 'executed') {
     return (
       <span className="ml-4 inline-flex animate-pop-in items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-2 py-0.5 align-middle font-sans text-xs text-accent">
@@ -253,9 +316,65 @@ function ExecuteChip({ phase, status }) {
     )
   }
   return (
-    <span className="ml-4 inline-flex animate-pulse items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-2 py-0.5 align-middle font-mono text-xs text-accent">
-      ▶ {EXECUTE_LABEL}
-    </span>
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onRun}
+      className="ml-4 inline-flex animate-pulse cursor-pointer items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-2 py-0.5 align-middle font-mono text-xs text-accent"
+    >
+      {IS_TOUCH ? EXECUTE_LABEL : `▶ ${EXECUTE_LABEL}`}
+    </button>
+  )
+}
+
+/*
+ * Skriveno polje za sistemsku tastaturu na telefonu. Android uglavnom ne šalje prave keydown
+ * događaje (key je "Unidentified"), pa se znakovi čitaju iz razlike vrednosti polja posle
+ * svakog `input`-a. Znakove koje je keydown već obradio (iOS, Enter) blokira preventDefault
+ * u rukovaocu tastature, pa ne stižu dvaput. Brisanje se ignoriše (kursor ne ide unazad).
+ */
+function SoftKeyboardInput({ inputRef, onKey, onFocusChange }) {
+  const seen = useRef('')
+  const composing = useRef(false)
+
+  const reset = (el) => {
+    el.value = ''
+    seen.current = ''
+  }
+
+  return (
+    <textarea
+      ref={inputRef}
+      aria-label="Unos SQL upita"
+      autoCapitalize="off"
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      enterKeyHint="enter"
+      rows={1}
+      // Polje je providno preko vrha editora (ne van ekrana), da iOS ne skroluje stranu do njega.
+      className="absolute top-0 left-0 h-8 w-full resize-none border-0 bg-transparent p-0 text-[16px] text-transparent caret-transparent opacity-0 outline-none"
+      onFocus={() => onFocusChange(true)}
+      onBlur={() => onFocusChange(false)}
+      onCompositionStart={() => {
+        composing.current = true
+      }}
+      onCompositionEnd={(event) => {
+        composing.current = false
+        if (event.currentTarget.value.length > 48) reset(event.currentTarget)
+      }}
+      onInput={(event) => {
+        const el = event.currentTarget
+        const value = el.value
+        // Novi znakovi su ono što je dopisano iza već viđenog; ako se tekst promenio drugačije
+        // (autokorekcija, brisanje), samo se pamti novo stanje.
+        if (value.startsWith(seen.current)) {
+          for (const ch of value.slice(seen.current.length)) onKey(ch === '\r' ? '\n' : ch)
+        }
+        seen.current = value
+        if (!composing.current && value.length > 48) reset(el)
+      }}
+    />
   )
 }
 
@@ -269,20 +388,35 @@ function DatabaseIcon({ className = 'h-3.5 w-3.5' }) {
   )
 }
 
-function TabBar({ query, index, total }) {
+function TabBar({ query, index, total, canRun, onRun }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between border-b border-line pr-4 font-mono text-xs">
-      <div className="flex h-full items-center gap-2 border-b-2 border-accent px-4 text-fg">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line pr-2 font-mono text-xs sm:pr-4 short:h-8">
+      <div className="flex h-full shrink-0 items-center gap-2 border-b-2 border-accent px-3 text-fg sm:px-4">
         <DatabaseIcon className="h-3.5 w-3.5 text-accent" />
-        console.sql
+        <span className="hidden min-[400px]:inline">console.sql</span>
       </div>
-      <div className="flex min-w-0 items-center gap-3 text-fg-muted md:gap-4">
-        <span key={query.id} className="animate-pop-in rounded-full border border-line px-2.5 py-0.5 text-fg">
+      <div className="flex min-w-0 items-center gap-2 text-fg-muted sm:gap-3 md:gap-4">
+        <span key={query.id} className="min-w-0 animate-pop-in truncate rounded-full border border-line px-2.5 py-0.5 text-fg">
           {query.concept}
         </span>
-        <span>
-          upit <span className="text-fg">{index + 1}</span>/{total}
+        <span className="shrink-0 whitespace-nowrap">
+          <span className="hidden sm:inline">upit </span>
+          <span className="text-fg">{index + 1}</span>/{total}
         </span>
+        {/* Execute iz toolbar-a konzole; na telefonu jedini način (nema Ctrl+Enter). */}
+        <button
+          type="button"
+          title={`Execute (${EXECUTE_LABEL})`}
+          aria-label="Execute"
+          disabled={!canRun}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onRun}
+          className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-accent transition-colors duration-150 enabled:hover:bg-raised disabled:cursor-default disabled:text-fg-unused"
+        >
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+            <path d="M4 2.5v11l9-5.5z" />
+          </svg>
+        </button>
         <span className="hidden items-center gap-1.5 lg:flex">
           <DatabaseIcon />
           jetbrains@localhost
@@ -294,10 +428,12 @@ function TabBar({ query, index, total }) {
 
 function OutputPanel({ log }) {
   return (
-    <div className="h-18 shrink-0 border-t border-line bg-ink/40 px-3 py-2 font-mono text-xs md:h-22 md:px-5 md:py-2.5">
+    <div className="h-18 shrink-0 border-t border-line bg-ink/40 px-3 py-2 font-mono short:hidden text-xs md:h-22 md:px-5 md:py-2.5">
       <p className="mb-1.5 text-fg-unused">Output</p>
       {log.length === 0 ? (
-        <p className="text-fg-unused">Otkucaj upit, pa ga izvrši sa {EXECUTE_LABEL}.</p>
+        <p className="truncate text-fg-unused">
+          Otkucaj upit, pa ga izvrši sa {EXECUTE_LABEL}.
+        </p>
       ) : (
         log.map((entry) => (
           <p key={entry.n} className="flex animate-pop-in gap-2 leading-6">
@@ -316,7 +452,7 @@ function OutputPanel({ log }) {
 
 function StatusBar({ status, wpm, accuracy, executed, total }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 short:h-8 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {status ? (
           <span key={status.id} className="flex min-w-0 animate-pop-in items-center gap-2">
@@ -326,7 +462,9 @@ function StatusBar({ status, wpm, accuracy, executed, total }) {
             <span className={`truncate ${status.tone === 'error' ? 'text-danger' : 'text-fg'}`}>{status.text}</span>
           </span>
         ) : (
-          <span className="truncate text-fg-unused">DataGrip · novi red je ↵ Enter</span>
+          <span className="truncate text-fg-unused">
+            <span className="hidden sm:inline">DataGrip · </span>novi red je ↵ Enter
+          </span>
         )}
       </span>
       <span className="flex shrink-0 items-center gap-3 md:gap-4">
@@ -334,7 +472,8 @@ function StatusBar({ status, wpm, accuracy, executed, total }) {
           WPM <span className="text-fg">{wpm}</span>
         </span>
         <span>
-          preciznost <span className={accuracy < 90 ? 'text-danger' : 'text-fg'}>{accuracy}%</span>
+          <span className="hidden sm:inline">preciznost </span>
+          <span className={accuracy < 90 ? 'text-danger' : 'text-fg'}>{accuracy}%</span>
         </span>
         <span className="hidden md:inline">
           izvršeno <span className="text-fg">{executed}</span>/{total}

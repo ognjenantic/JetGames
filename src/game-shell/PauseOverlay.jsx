@@ -40,7 +40,8 @@ export default function PauseOverlay({ session, onRestart, onExit }) {
         </div>
 
         <div className="flex items-center justify-between text-xs text-fg-muted">
-          <p className="flex items-center gap-2">
+          {/* Telefon nema Esc: tu je samo „Nastavi“. */}
+          <p className="flex items-center gap-2 pointer-coarse:invisible">
             <Kbd>Esc</Kbd> nastavlja igru
           </p>
           <AudioControls className="-my-2 -mr-2" />

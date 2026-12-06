@@ -12,7 +12,7 @@ import { lazy } from 'react'
  *   i javlja događaje: addScore(), setCombo(), end().
  * - Igra NE crta tajmer, skor ni iskakuće oznake, to radi <GameShell>.
  * - Igra sme da radi samo dok je status === 'running'.
- * - `controls` su nizovi tastera za ikonice na banneru.
+ * - `controls` su nizovi tastera za ikonice na banneru; `touch` su isto to za telefon (banner bira po uređaju).
  * - `scoring` je profil skora koji crta <GameShell>: natpis combo-a (`comboLabel`),
  *   broj koraka do sledećeg množioca (`steps`, tačkice; više od 10 = traka),
  *   format skora (`format`: 'plain' ili 'padded' na 6 cifara) i stil oznaka (`popup`).
@@ -30,6 +30,7 @@ export const GAMES = {
       { keys: ['Space'], label: 'Spusti blok (ili klik na tablu)' },
       { keys: ['Enter'], label: 'Takođe spušta blok' },
     ],
+    touch: [{ keys: ['Tap'], label: 'Dodir bilo gde na tabli spušta blok' }],
     scoring: { comboLabel: 'Aligned', steps: 3, popup: 'alloc' },
     Component: lazy(() => import('./malloc-tower/index.jsx')),
     Summary: lazy(() => import('./malloc-tower/Summary.jsx')),
@@ -42,6 +43,7 @@ export const GAMES = {
       { keys: ['←', '→'], label: 'Pomeranje kolektora' },
       { keys: ['Space'], label: 'Pucanje (drži za rafal)' },
     ],
+    touch: [{ keys: ['Drži', 'Prevuci'], label: 'Prst na tabli puca, kolektor ide za prstom' }],
     scoring: { comboLabel: 'Chain', steps: 5, format: 'padded', scoreLabel: 'Score<1>', popup: 'pixel' },
     Component: lazy(() => import('./garbage-collector/index.jsx')),
     Summary: lazy(() => import('./garbage-collector/Summary.jsx')),
@@ -53,6 +55,7 @@ export const GAMES = {
       { keys: ['←', '↑', '↓', '→'], label: 'Kretanje zmije' },
       { keys: ['W', 'A', 'S', 'D'], label: 'Ili WASD' },
     ],
+    touch: [{ keys: ['Swipe'], label: 'Prevuci prstom u pravcu skretanja' }],
     scoring: { comboLabel: 'pip install', steps: 5, popup: 'pkg' },
     Component: lazy(() => import('./python-snake/index.jsx')),
     Summary: lazy(() => import('./python-snake/Summary.jsx')),
@@ -64,6 +67,10 @@ export const GAMES = {
       { keys: ['Klik'], label: 'Otvori karticu' },
       { keys: ['Alt', 'F7'], label: 'Find Usages' },
     ],
+    touch: [
+      { keys: ['Tap'], label: 'Otvori karticu' },
+      { keys: ['Usages'], label: 'Find Usages (dugme dole desno)' },
+    ],
     scoring: { comboLabel: 'Parovi', steps: 3, popup: 'card' },
     Component: lazy(() => import('./web-stack-memory/index.jsx')),
     Summary: lazy(() => import('./web-stack-memory/Summary.jsx')),
@@ -72,6 +79,7 @@ export const GAMES = {
     id: 'agent-chase',
     rules: 'Skupi sve zadatke u lavirintu i ne daj agentima da te uhvate. Veliki token u uglu je 429 Rate limit: agenti nekoliko sekundi beže i tada ih ti možeš uhvatiti.',
     controls: [{ keys: ['←', '↑', '↓', '→'], label: 'Kretanje kursora' }],
+    touch: [{ keys: ['Swipe'], label: 'Prevuci prstom u pravcu kretanja' }],
     scoring: { comboLabel: 'Chain', popup: 'chain' },
     Component: lazy(() => import('./agent-chase/index.jsx')),
     Summary: lazy(() => import('./agent-chase/Summary.jsx')),
@@ -83,6 +91,11 @@ export const GAMES = {
       { keys: ['A', '…', 'Z'], label: 'Kucanje upita' },
       { keys: ['Enter'], label: 'Novi red' },
       { keys: ['Ctrl', 'Enter'], label: 'Izvrši upit (⌘+Enter na macOS-u)' },
+    ],
+    touch: [
+      { keys: ['Tap'], label: 'Dodir na editor otvara tastaturu' },
+      { keys: ['↵'], label: 'Novi red' },
+      { keys: ['▶ Run'], label: 'Izvrši upit' },
     ],
     scoring: { comboLabel: 'Flow', steps: 40, popup: 'terminal' },
     Component: lazy(() => import('./query-racer/index.jsx')),
@@ -96,6 +109,10 @@ export const GAMES = {
       { keys: ['←', '→'], label: 'Promena trake (ili A / D)' },
       { keys: ['Space'], label: 'Boost u letu (ili ↑ / W)' },
       { keys: ['Klik'], label: 'Tap ili swipe levo / desno' },
+    ],
+    touch: [
+      { keys: ['Swipe'], label: 'Prevuci ili dodirni levo / desno za traku' },
+      { keys: ['Tap'], label: 'Boost u letu' },
     ],
     scoring: { comboLabel: 'Build', steps: 3, popup: 'terminal' },
     Component: lazy(() => import('./inheritance-run/index.jsx')),

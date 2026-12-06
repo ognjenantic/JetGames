@@ -132,7 +132,7 @@ export function readTheme(element) {
   }
 }
 
-export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
+export function createRenderer(canvas, theme, { reducedMotion = false, cols = COLS, rows = ROWS } = {}) {
   const ctx = canvas.getContext('2d')
   let particles = []
   let shake = 0
@@ -146,13 +146,15 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
     canvas.style.height = `${height}px`
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const pad = 28 // mesto za nazive paketa iznad gornjeg reda
-    const cell = Math.floor(Math.min((width - 32) / COLS, (height - pad - 16) / ROWS))
+    // Na uskoj tabli manje margine: svaki piksel ide na polja.
+    const margin = width < 480 ? 12 : 32
+    const cell = Math.floor(Math.min((width - margin) / cols, (height - pad - 16) / rows))
     layout = {
       cell,
       width,
       height,
-      ox: Math.round((width - cell * COLS) / 2),
-      oy: Math.round(pad + (height - pad - cell * ROWS) / 2),
+      ox: Math.round((width - cell * cols) / 2),
+      oy: Math.round(pad + (height - pad - cell * rows) / 2),
     }
   }
 
@@ -184,8 +186,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
 
   function drawBoard() {
     const { cell, ox, oy } = layout
-    const w = cell * COLS
-    const h = cell * ROWS
+    const w = cell * cols
+    const h = cell * rows
     ctx.fillStyle = theme.ink
     roundRect(ctx, ox - 6, oy - 6, w + 12, h + 12, 14)
     ctx.fill()
@@ -195,8 +197,8 @@ export function createRenderer(canvas, theme, { reducedMotion = false } = {}) {
 
     // Tačkasta mreža, kao "editor" pozadina.
     ctx.fillStyle = theme.line
-    for (let x = 1; x < COLS; x++) {
-      for (let y = 1; y < ROWS; y++) {
+    for (let x = 1; x < cols; x++) {
+      for (let y = 1; y < rows; y++) {
         ctx.fillRect(ox + x * cell - 1, oy + y * cell - 1, 2, 2)
       }
     }

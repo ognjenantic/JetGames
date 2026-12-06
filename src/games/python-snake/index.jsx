@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { CONFLICT_PENALTY, comboMultiplier, createEngine } from './engine.js'
+import { attachSwipe } from '../../game-shell/swipe.js'
+import { COLS, CONFLICT_PENALTY, ROWS, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, readTheme } from './render.js'
 
 const LENGTH_MILESTONE = 10 // svakih 10 polja dužine ide oznaka rasta
@@ -31,9 +32,12 @@ export default function PythonSnake({ session }) {
   const [stats, setStats] = useState({ length: 4, conflicts: 0 })
 
   useEffect(() => {
-    const engine = createEngine()
+    // Uspravna tabla (telefon): mreža se okreće (14 x 24), da polja ne budu sitna.
+    const box = boxRef.current.getBoundingClientRect()
+    const size = box.height > box.width * 1.15 ? { cols: ROWS, rows: COLS } : { cols: COLS, rows: ROWS }
+    const engine = createEngine(size)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current), { reducedMotion })
+    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current), { reducedMotion, ...size })
     let frame
     let last = performance.now()
     let deathTimer
@@ -129,10 +133,13 @@ export default function PythonSnake({ session }) {
 
     frame = requestAnimationFrame(loop)
     window.addEventListener('keydown', onKeyDown)
+    // Telefon: prevlačenje prstom po tabli skreće zmiju.
+    const detachSwipe = attachSwipe(boxRef.current, (dir) => running() && engine.turn(dir))
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(deathTimer)
       observer.disconnect()
+      detachSwipe()
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [session])
@@ -140,7 +147,7 @@ export default function PythonSnake({ session }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
-        <div ref={boxRef} className="relative min-w-0 flex-1 overflow-hidden">
+        <div ref={boxRef} className="relative min-w-0 flex-1 touch-none overflow-hidden select-none">
           <canvas ref={canvasRef} className="absolute inset-0" />
         </div>
         <Requirements entries={requirements} />
@@ -189,7 +196,7 @@ function LineNumber({ n }) {
 
 function StatusBar({ log, stats }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line px-3 md:h-12 short:h-8 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex min-w-0 items-center gap-2">
         {log ? (
           <span key={log.id} className="flex min-w-0 animate-pop-in items-center gap-2">

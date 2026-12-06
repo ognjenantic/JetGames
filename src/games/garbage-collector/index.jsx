@@ -196,7 +196,30 @@ export default function GarbageCollector({ session, product }) {
     }
     const onKeyDown = onKey(true)
     const onKeyUp = onKey(false)
-    const onBlur = () => engine.setKeys({ left: false, right: false, fire: false })
+    const onBlur = () => {
+      engine.setKeys({ left: false, right: false, fire: false })
+      engine.setTarget(null)
+    }
+
+    // Telefon: prst na tabli vodi kolektor (ide ka x prsta) i drži rafal dok je prst dole.
+    const box = boxRef.current
+    let finger = null
+    const onPointerDown = (event) => {
+      if (event.pointerType === 'mouse') return
+      finger = event.pointerId
+      box.setPointerCapture?.(event.pointerId)
+      engine.setTarget(renderer.worldX(event.clientX))
+      engine.setKeys({ fire: true })
+    }
+    const onPointerMove = (event) => {
+      if (event.pointerId === finger) engine.setTarget(renderer.worldX(event.clientX))
+    }
+    const onPointerUp = (event) => {
+      if (event.pointerId !== finger) return
+      finger = null
+      engine.setTarget(null)
+      engine.setKeys({ fire: false })
+    }
 
     const loop = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05)
@@ -210,7 +233,15 @@ export default function GarbageCollector({ session, product }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    box.addEventListener('pointerdown', onPointerDown)
+    box.addEventListener('pointermove', onPointerMove)
+    box.addEventListener('pointerup', onPointerUp)
+    box.addEventListener('pointercancel', onPointerUp)
     return () => {
+      box.removeEventListener('pointerdown', onPointerDown)
+      box.removeEventListener('pointermove', onPointerMove)
+      box.removeEventListener('pointerup', onPointerUp)
+      box.removeEventListener('pointercancel', onPointerUp)
       cancelAnimationFrame(frame)
       clearTimeout(deathTimer)
       observer.disconnect()
@@ -222,7 +253,7 @@ export default function GarbageCollector({ session, product }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
+      <div ref={boxRef} className="relative min-h-0 flex-1 touch-none overflow-hidden select-none">
         <canvas ref={canvasRef} className="absolute inset-0" />
       </div>
       <StatusBar hud={hud} />
@@ -233,7 +264,7 @@ export default function GarbageCollector({ session, product }) {
 /** Statusna traka kao u IDE-u: životi, indikator memorije i aktivni GC. */
 function StatusBar({ hud }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-6 border-t border-line px-3 md:h-12 md:px-5 font-mono text-xs text-fg-muted">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-6 border-t border-line px-3 md:h-12 short:h-8 md:px-5 font-mono text-xs text-fg-muted">
       <span className="flex items-center gap-2">
         {Array.from({ length: START_LIVES }, (_, i) => (
           <HeartIcon

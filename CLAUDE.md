@@ -9,6 +9,7 @@ UI tekstovi i komentari u kodu su na srpskom (latinica).
 - `npm run dev` — razvojni server
 - `npm run build` — produkcioni build
 - `npm run lint` — ESLint (mora da prolazi pre završetka zadatka)
+- `npm run check:mobile` — snimci na telefonu (uspravno 390x844, položeno 844x390, mali 360x640, emulacija dodira) menija, bannera, svih igara, rezultata i leaderboarda u `.mobile-shots/`; dev server mora da radi (`APP_URL`, podrazumevano `http://localhost:5173/`), `-- <productId>` snima samo jednu igru. Koristi lokalni Chrome (`CHROME_PATH`).
 
 Testova za sada nema.
 
@@ -24,12 +25,14 @@ src/
   data/products.js          jedini izvor istine za proizvode: tekstovi, paleta, logo, gameId
   games/registry.js         registar igara (lazy) + ugovor igre
   games/<igra>/index.jsx    jedna igra po folderu
-  game-shell/               zajedničko za sve igre: sesija, tajmer, skor, oznake, odbrojavanje; okvir table (`BoardFrame`: neon, FEVER, efekti) i natpis kraja (`EndSplash`)
+  game-shell/               zajedničko za sve igre: sesija, tajmer, skor, oznake, odbrojavanje; okvir table (`BoardFrame`: neon, FEVER, efekti) i natpis kraja (`EndSplash`); `swipe.js` (swipe kontrole za telefon)
   features/slot/            SlotReel + pickProduct (isti IDE ne može dva puta zaredom)
-  features/dev/             QuickMenu: brzo pokretanje igre, samo u dev modu
+  features/dev/             QuickMenu: brzo pokretanje igre, samo u dev modu (ispod lg uska kolona logotipa)
+  features/share/           SiteQr: QR kod ka sajtu desno od bubnja
   features/leaderboard/     store (localStorage) + selektori
   screens/                  po jedan ekran za svako stanje toka
-  ui/                       Button, Panel, Kbd, ProductLogo, ProductTheme, ArcadeBackdrop, Burst
+  ui/                       Button, Panel, Kbd, ProductLogo, ProductTheme, ArcadeBackdrop, Burst; `useMediaQuery` (+ `TOUCH_QUERY`, `PORTRAIT_QUERY`)
+scripts/mobile-check.mjs    provera na telefonu (headless Chrome preko DevTools protokola, bez paketa)
   audio/                    sav zvuk se sintetiše (Web Audio), bez audio fajlova:
     engine.js               graf (muzika/efekti/master + kompresor, reverb, delay), otključavanje, podešavanja
     synth.js                tone() i noise(): gradivni blokovi
@@ -48,6 +51,7 @@ Default export foldera igre je komponenta `Game({ session, product })`.
 - Igra ne crta tajmer, skor ni iskakuće oznake; to radi `GameShell`. Glavni sat (`tick`) takođe pokreće `GameShell`.
 - Igra sme da radi samo dok je `status === 'running'` (pre toga traje odbrojavanje 3-2-1). Status može biti i `'paused'`: pauzu (Esc, dugme u zaglavlju, gubitak fokusa prozora) vodi `GameShell`, tajmer tada stoji, a igra ne sme da reaguje na unos. Esc je rezervisan za pauzu i ne stiže do igre.
 - `summary` su podaci specifični za igru koje prikazuje ekran sa rezultatom (npr. spisak pogođenih prečica).
+- Igra mora da se igra i na telefonu: svaka kontrola sa tastature ima zamenu na dodir (tap, swipe iz `game-shell/swipe.js`, prst koji vodi, dugme), a u registru igra ima i `touch` (kontrole za banner na uređaju na dodir, pored `controls`). Tabla mora da koristi uspravan ekran (npr. okrenuta mreža ili lavirint, uži kadar sveta), a ne da bude sitna traka u sredini. Element table koji prima dodir ima `touch-none`.
 - Efekti table (opciono): `fx(kind, { tone, strength })`, `kind` je `'shake'` (udarac + crvena ivica), `'edge'` (sjaj ivice) ili `'flash'` (bljesak). Sesija ih već zove sama: negativan `addScore` → `shake`, `addScore` ≥ 100 → `edge`, `announce` → `flash`; igra ih zove samo za svoje posebne momente. Crta ih `BoardFrame`.
 
 ### Tema
@@ -67,10 +71,11 @@ Default export foldera igre je komponenta `Game({ session, product })`.
 - Boje i logotipi se preuzimaju sa zvaničnih JetBrains brand resursa, ne pogađaju se.
 - AI agenti u igri Agent Chase (Codex, Gemini, GitHub Copilot, Claude, Junie) prikazuju se sa logotipima iz `src/assets/agents/` (po izričitom zahtevu korisnika; logotipi su vlasništvo njihovih kompanija).
 - Slike i fontove ne preuzimati samostalno: navesti koji fajlovi trebaju i gde idu, korisnik ih dodaje.
+- Sajt je pun responsive i sve mora da radi i na telefonu. **Svaka nova stvar (ekran, igra, efekat, izmena UI-ja) proverava se i na telefonu pre završetka zadatka**: `npm run check:mobile` (ili ručno u DevTools emulaciji) i pregled snimaka u sve tri veličine (uspravno, položeno, mali ekran): ništa ne izlazi van ekrana, ništa se ne preklapa, tekst je čitljiv, kontrole su dovoljno velike za prst, a igra se može odigrati samo dodirom. Pomoćni alati: Tailwind `sm`/`md`/`lg` za širinu, `short:` / `tall:` za visinu (granica 540 px, telefon položeno), `pointer-coarse:` / `pointer-fine:` za dodir; hintove za tastaturu (Space, Esc, Ctrl+Enter) na dodir sakriti ili zameniti. Visina aplikacije je `--app-height` (vidljivi deo ekrana, i iznad sistemske tastature), a ekrani koji mogu biti viši od ekrana skroluju (`overflow-y-auto` + `min-h-full`, ne `place-items-center` na kontejneru koji skroluje).
 
 ## Trenutni status
 
-Poslednje ažuriranje: 2026-12-05.
+Poslednje ažuriranje: 2026-12-06.
 
 Urađeno:
 - Kostur arhitekture i ceo tok ekrana, povezan od menija do leaderboarda.
@@ -106,6 +111,20 @@ Urađeno:
 - Pauza u igri: dugme u zaglavlju ili Esc otvara dijalog (Nastavi / Počni ispočetka / Izađi u meni); igra se pauzira i kad prozor izgubi fokus. Restart pravi novu sesiju (`run` u app store-u je `key` za `GameScreen`).
 - Leaderboard se iz menija otvara ikonicom pehara u gornjem desnom uglu.
 - Odziv i veličina ekrana (sve igre): `GameShell` i statusne trake imaju manje margine ispod `md`/`lg`, a sporedni podaci u statusnim trakama se tada sakrivaju. Web Stack Memory okreće karticu na `pointerdown`, a sadržaj kartice se skalira container jedinicama (`cqmin`). Query Racer: font editora prati prostor (`cqi`/`cqh`), a kucanje posle izvršavanja odmah otvara sledeći upit. Garbage Collector: tap pucanja se pamti 0.15 s (`FIRE_BUFFER`), kod oba pravca važi poslednji pritisnut. Agent Chase: skretanje do 0.3 polja posle raskršća važi za njega (`LATE_TURN`), HUD se skalira sa tablom. Python Snake: panel `requirements.txt` je sakriven ispod `md`.
+- Telefon (pun responsive, provereno na 390x844, 844x390 i 360x640 sa emulacijom dodira):
+  - Osnova: `#root` je visok `--app-height` (`main.jsx`, iz `visualViewport`; bez njega `100dvh`), body bez pull-to-refresh i zumiranja duplim dodirom, viewport `interactive-widget=resizes-content`. Meni, banner, rezultat i leaderboard skroluju kada ne staju. `Panel` ima `p-5` ispod `sm`.
+  - Meni je kolona: gornja traka (HI-SCORE, zvuk, leaderboard), sadržaj, donja traka (prekidač efekata), sve u toku stranice, pa se ništa ne preklapa (na niskom ekranu se do efekata skroluje). Na ostalim ekranima (osim igre) prekidač efekata lebdi dole desno samo od `sm` i ne na niskom ekranu. Sadržaj: naslov iznad bubnja; na niskom ekranu (`short:`) naslov levo, bubanj desno. Bubanj (i aparat sa tri bubnja) se smanjuje sa visinom ekrana preko `zoom` na `.slot-fit` (`index.css`). „Press Space“ samo uz miš. Prekidač efekata na niskom ekranu samo u meniju.
+  - Banner: kontrole na dodir iz registra (`touch`) na uređaju na dodir.
+  - Igra: tanko zaglavlje i statusne trake na niskom ekranu (`short:`, bez natpisa SCORE i Hi), Esc hint u pauzi sakriven na dodir.
+  - Malloc Tower: na uspravnoj tabli kadar je samo heap (`COMPACT_W` 780, bez lenjira i tabele stranica), višak visine ide iznad sveta (`top` < 0), na početku je toranj na ~80% visine; tap spušta blok.
+  - Python Snake: uspravna tabla dobija okrenutu mrežu 14x24 (`createEngine({ cols, rows })`), swipe skreće.
+  - Garbage Collector: prst na tabli vodi kolektor ka svom x (`engine.setTarget`, ista brzina kao tasteri) i drži rafal; svet ostaje 960x600.
+  - Web Stack Memory: uspravno 3 ili 4 kolone (12 → 3x4, 16 → 4x4, 20 → 4x5); dugme „Usages“ u statusnoj traci.
+  - Agent Chase: na uspravnoj tabli lavirint, start, kućice, uglovi i tokeni se transponuju (13x23) za celu partiju. Kontrola je swipe (kao u mobilnom Pac-Man-u; džojstik bi pokrivao tablu): pravac se pamti do sledećeg raskršća, a zadato skretanje se vidi kao strelica ispred kursora. Kada ceo lavirint ne staje sa dovoljno velikim poljima, kamera prati igrača: polje je najmanje 1/`ZOOM_VIEW` (8) kraće strane table, najviše `MAX_ZOOM_CELL` (46 px); ivica lavirinta ne ulazi u kadar, a lavirint se ne crta preko HUD-a.
+  - Swipe (`game-shell/swipe.js`): prag 22 px dok prst klizi, a kratak potez od 10 px se računa pri podizanju prsta; prst je uhvaćen (`setPointerCapture`) i van table.
+  - Query Racer: na dodir skriveno polje (`SoftKeyboardInput`) otvara sistemsku tastaturu: na Androidu automatski čim partija krene (fokus), a na iOS-u (programski fokus tamo ne otvara tastaturu) dodirom na veliko dugme „Otvori tastaturu“ na sredini editora ili na sam editor; dugme stoji dok polje nema fokus. Provereno u WebKit-u (Playwright, iPhone 13). znakovi se čitaju iz razlike vrednosti polja (Android ne šalje prave keydown-e); upit se izvršava dugmetom ▶ u toolbar-u ili oznakom „▶ Run“; dugi redovi se prelamaju; Output panel se na niskom ekranu sakriva.
+  - Inheritance Run je već imao swipe/tap.
+- QR kod (`features/share/SiteQr.jsx`, paket `qrcode`) desno od bubnja (od `md`, kod aparata sa tri bubnja od `lg`, ne na niskom ekranu), crn na belom sa okvirom od 4 modula, klik ga otvara. Adresa: `VITE_SITE_URL` ako je zadata; u razvoju na localhost-u LAN adresa računara (`VITE_LAN_HOST`, računa je `vite.config.js`, preskače virtuelne adaptere; dev server je zato `host: true`), pa telefon na istoj Wi-Fi mreži otvara dev server; inače adresa sa koje je sajt otvoren (na Cloudflare-u sam sajt). Provereno dekodiranjem snimka (jsQR).
 - `ResultsScreen` (svedeno): jedan panel sa logom i nazivom proizvoda, skorom koji nabraja do konačne vrednosti (`useCountUp`, zvuk `tally`, udarni talas na kraju) i dva dugmeta: kućica (`HomeIcon`, primary) vraća na bubanj, pored nje Leaderboard. Nema „Igraj ponovo“, razloga kraja, unosa nadimka, summary-ja ni saveta: `games/<igra>/Summary.jsx`, `features/results/parts.jsx`, `product.tip` i `Burst`/`.record-*` trenutno se ne prikazuju nigde.
 - Summary po igri: `games/<igra>/Summary.jsx` (`Summary({ summary })`, lazy preko `registry.js`), od zajedničkih delova iz `features/results/parts.jsx` (`StatGrid`, `Section`, `SplitBar`, `EditorWindow`, `EditorLine`, `Empty`). `summary` može biti `null`. Malloc Tower: heap, greške po vrsti, `gdb` izlaz za SIGSEGV i pojmovi (alokacija, segmenti, straničenje, greške) sa objašnjenjem; Python Snake: `requirements.txt` sa konfliktima i uzrok smrti; Web Stack Memory: parovi sa logom, fajlom i obojenim kodom; Query Racer: WPM/preciznost i izvršeni upiti (klik otvara obojen SQL); Garbage Collector: generacije, uzrok kraja i GC pojmovi; Agent Chase: samo statistika.
 - `BannerScreen` (svedeno): logo i naziv IDE-a, uputstvo igre (`rules` i `controls` iz registra) i START (Enter/Space). Nema opisa proizvoda, `fact`-a, oznake „60 s“ ni dugmeta „Spin ponovo“; `product.description` i `product.fact` se trenutno ne prikazuju nigde.
@@ -127,6 +146,7 @@ Placeholderi (rade, ali nisu prava implementacija):
 - `LeaderboardScreen`: osnovni raspored, bez završnog dizajna.
 
 Čeka se od korisnika:
+- Tačna adresa sajta na Cloudflare-u za QR kod (`VITE_SITE_URL`); dok je nema, QR vodi na adresu sa koje je stranica otvorena.
 - JetBrains Sans u `public/fonts/`: `JetBrainsSans-Regular.woff2`, `-SemiBold.woff2`, `-Bold.woff2`.
 
 Poznate privremene vrednosti:

@@ -63,10 +63,11 @@ export default function GameShell({ session, game, product }) {
   return (
     <div className="flex h-full flex-col">
       <TimerBar session={session} />
-      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-2 md:px-6 lg:px-8 lg:py-3">
-        <h1 className="truncate text-base font-semibold lg:text-lg">{product.name}</h1>
+      {/* Nizak ekran (telefon položeno): tanko zaglavlje, da tabli ostane što više visine. */}
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 sm:gap-4 sm:px-4 sm:py-2 md:px-6 lg:px-8 lg:py-3 short:py-0.5">
+        <h1 className="truncate text-sm font-semibold sm:text-base lg:text-lg">{product.name}</h1>
         <ScoreDisplay session={session} gameId={game.id} scoring={game.scoring} />
-        <div className="flex items-center justify-end gap-4">
+        <div className="flex items-center justify-end gap-2 sm:gap-4">
           <TimeLeft session={session} />
           <div className="flex items-center gap-0.5">
             <AudioControls className="hidden sm:flex" />
@@ -84,7 +85,7 @@ export default function GameShell({ session, game, product }) {
           </div>
         </div>
       </header>
-      <main className="relative min-h-0 flex-1 px-3 pb-3 md:px-6 md:pb-6 lg:px-8 lg:pb-8">
+      <main className="relative min-h-0 flex-1 px-2 pb-2 sm:px-3 sm:pb-3 md:px-6 md:pb-6 lg:px-8 lg:pb-8 short:px-2 short:pb-2">
         <BoardFrame session={session}>
           <Suspense fallback={null}>
             <Game session={session} product={product} />
