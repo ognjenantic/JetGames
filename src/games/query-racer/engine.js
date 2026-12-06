@@ -3,8 +3,8 @@ import { QUERIES } from './queries.js'
 /*
  * Logika Query Racer-a, bez React-a.
  *
- * Kuca se znak po znak, tačno onako kako piše (velika i mala slova, razmaci,
- * interpunkcija). Novi red je Enter; uvlačenje posle njega editor dodaje sam,
+ * Kuca se znak po znak, tačno onako kako piše (razmaci, interpunkcija), ali
+ * bez razlike između velikih i malih slova. Novi red je Enter; uvlačenje posle njega editor dodaje sam,
  * a razmaci otkucani odmah posle Enter-a se ignorišu. Pogrešan taster ne
  * pomera kursor: broji se greška i niz se prekida. Kada je ceo upit otkucan,
  * izvršava se sa Ctrl+Enter (⌘+Enter na macOS-u), kao u DataGrip-u.
@@ -76,7 +76,8 @@ export function createEngine() {
     afterEnter = false
 
     const expected = text[pos]
-    if (key !== expected) return error(expected, key)
+    // Velika i mala slova se ne razlikuju (SQL ključne reči su ionako case insensitive); u editoru ostaje zapis iz upita.
+    if (key.toLowerCase() !== expected.toLowerCase()) return error(expected, key)
 
     const before = multiplier()
     pos++

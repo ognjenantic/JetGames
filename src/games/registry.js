@@ -93,7 +93,7 @@ export const GAMES = {
   },
   'query-racer': {
     id: 'query-racer',
-    rules: 'Kucaj SQL upite znak po znak, tačno kako piše. Novi red je Enter (uvlačenje dodaje editor), a gotov upit izvrši sa Ctrl+Enter. Greška ne pomera kursor i prekida combo.',
+    rules: 'Kucaj SQL upite znak po znak, kako piše (velika i mala slova nisu bitna). Novi red je Enter (uvlačenje dodaje editor), a gotov upit izvrši sa Ctrl+Enter. Greška ne pomera kursor i prekida combo.',
     controls: [
       { keys: ['A', '…', 'Z'], label: 'Kucanje upita' },
       { keys: ['Enter'], label: 'Novi red' },
