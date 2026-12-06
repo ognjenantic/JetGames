@@ -8,7 +8,7 @@ import { Vehicle } from '../Vehicle.js'
 
 export class Truck extends Vehicle {
   static id = 'Truck'
-  static look = { ...Vehicle.look, width: 0.78, length: 2.1, body: 0.26, cabin: 0.92, cabinH: 0.42, lift: 0.1, wheel: 0.24, wheelW: 0.14, cargo: true }
+  static look = { family: 'car', width: 0.78, length: 2.1, body: 0.26, cabin: 0.92, cabinH: 0.42, lift: 0.1, wheel: 0.24, wheelW: 0.14, cargo: true }
 
   constructor(config) {
     super(config)

@@ -10,18 +10,16 @@ import { currentLane, drive } from './drive.js'
  * Zidovi se prave unapred, malo ispred vozila. Sa pređenim putem (do `ramp` metara)
  * razmak zidova se smanjuje, a zidova bez rupe je sve više; brzina raste i dalje.
  *
- * U rupi ponekad stoji power-up (config.final.course.pickups):
+ * U rupi retko stoji power-up (config.final.course.pickups):
  *   heal    GC.Collect()     vraća HP (do punog)
  *   shield  try { }          sledeći izuzetak se hvata bez štete
- *   double  Parallel.For()   duplo poena za čiste prolaze, `time` sekundi
- *   slow    Thread.Sleep()   vožnja usporena na `factor`, `time` sekundi
  *
  * HP je Armor vozila (iz klase i pozvanih metoda).
  *
  * Stavka staze je { id, wall, z, lane, kind: 'cube' | 'pickup', type | pickup, resolved }.
  *
  * Događaji:
- *   { type: 'dodge', streak, multiplier, up, speed, double }   čist prolaz (up: množilac je porastao)
+ *   { type: 'dodge', streak, multiplier, up, speed }   čist prolaz (up: množilac je porastao)
  *   { type: 'smash', obstacle, damage, hp, lost }               udarac u kocku (lost: prekinut combo)
  *   { type: 'blocked', obstacle }                               štit je uhvatio izuzetak (bez štete)
  *   { type: 'pickup', obstacle, pickup, hp }                    pokupljen power-up
@@ -67,7 +65,6 @@ export function createObstaclePhase(state, config) {
   let nextId = 0
   let streak = 0
   let shield = false
-  const timers = { double: 0, slow: 0 } // preostale sekunde efekata koji traju
   const stats = { walls: 0, dodged: 0, smashed: 0, blocked: 0, maxStreak: 0, maxSpeed: 0 }
   const pickups = {}
   const damageBy = {}
@@ -75,7 +72,6 @@ export function createObstaclePhase(state, config) {
   /** Koliko je staza otežana: 0 na početku, 1 posle `ramp` metara. */
   const hardness = (z) => clamp01((z - start) / C.ramp)
   const multiplier = (n) => Math.min(C.streakMax, 1 + 0.5 * Math.floor(n / C.streakStep))
-  const pickupById = Object.fromEntries(C.pickups.map((p) => [p.id, p]))
 
   /** Pravi zidove dok ne pokriju AHEAD metara ispred vozila. */
   function buildAhead() {
@@ -99,17 +95,11 @@ export function createObstaclePhase(state, config) {
   buildAhead()
 
   /**
-   * Brzina staze: brzina vozila + ubrzanje po pređenom putu. Po njoj se računaju poeni, pa
-   * Thread.Sleep() (usporenje) ne smanjuje poene, a udarac ne uspori vozilo: brzina se ne kažnjava.
+   * Brzina staze: brzina vozila + ubrzanje po pređenom putu (najviše run.maxSpeed). Po njoj
+   * se računaju poeni; udarac ne uspori vozilo, brzina se ne kažnjava.
    */
   const courseSpeed = () =>
     Math.min(config.run.maxSpeed, state.vehicle.speed + (C.speedRamp * Math.max(0, state.distance - start)) / C.ramp)
-
-  /** Dodatak na brzinu vozila za drive(): brzina staze, usporena uz Thread.Sleep(). */
-  function speedBonus() {
-    const slow = timers.slow > 0 ? pickupById.slow.factor : 1
-    return courseSpeed() * slow - state.vehicle.speed
-  }
 
   function take(item, events) {
     const p = item.pickup
@@ -117,7 +107,6 @@ export function createObstaclePhase(state, config) {
     pickups[p.id] = (pickups[p.id] ?? 0) + 1
     if (p.hp) hp = Math.min(maxHp, hp + p.hp)
     if (p.id === 'shield') shield = true
-    if (p.time) timers[p.id] = p.time
     events.push({ type: 'pickup', obstacle: item, pickup: p, hp })
   }
 
@@ -155,7 +144,6 @@ export function createObstaclePhase(state, config) {
         multiplier: multiplier(streak),
         up: multiplier(streak) > before,
         speed: courseSpeed(),
-        double: timers.double > 0,
       })
     } else {
       streak = 0
@@ -173,8 +161,7 @@ export function createObstaclePhase(state, config) {
         state.distance += state.speed * dt
         return events
       }
-      for (const key of Object.keys(timers)) timers[key] = Math.max(0, timers[key] - dt)
-      drive(state, dt, config, speedBonus())
+      drive(state, dt, config, courseSpeed() - state.vehicle.speed)
       stats.maxSpeed = Math.max(stats.maxSpeed, state.speed)
 
       const lane = currentLane(state, config)
@@ -207,8 +194,6 @@ export function createObstaclePhase(state, config) {
         speed: state.speed,
         scoreSpeed: courseSpeed(),
         shield,
-        double: timers.double,
-        slow: timers.slow,
         streak,
         multiplier: multiplier(streak),
       }

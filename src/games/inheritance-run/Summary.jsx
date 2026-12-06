@@ -51,7 +51,7 @@ export default function Summary({ summary }) {
   )
 }
 
-const PICKUP_CODE = { heal: 'GC.Collect()', shield: 'try { }', double: 'Parallel.For()', slow: 'Thread.Sleep()' }
+const PICKUP_CODE = { heal: 'GC.Collect()', shield: 'try { }' }
 
 /** Ishod beskonačne staze: pređen put, čisti prolazi, udarci po izuzetku i power-upovi. */
 function FinalPhase({ final }) {

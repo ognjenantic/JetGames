@@ -5,9 +5,8 @@ Prvo do 3 reda kapija (`config.track.rows`): C# odluke koje grade klasu vozila
 (nasleđivanje; slobodne trake, kad klasa ima manje od tri deteta, su pozivi metoda).
 Kad je klasa list stabla (sealed), kapije se završe ranije. Zatim beskonačna staza sa
 zidovima 3D kocki (C# izuzeci), do isteka vremena ili HP-a: skretanjem u rupu zid se
-izbegava (combo „Clean“), udarac odnosi HP. U rupi ponekad stoji power-up: `GC.Collect()`
-(+HP), `try { }` (štit za jedan izuzetak), `Parallel.For()` (2x poeni) ili `Thread.Sleep()`
-(usporenje). Sa pređenim putem zidovi su sve gušći, češće bez rupe, a vožnja sve brža.
+izbegava (combo „Clean“), udarac odnosi HP. U rupi retko stoji power-up: `GC.Collect()`
+(+HP) ili `try { }` (štit za jedan izuzetak). Sa pređenim putem zidovi su sve gušći, češće bez rupe, a vožnja sve brža.
 
 Statistike su dve: Speed (brzina vožnje i množilac poena po čistom prolazu; brže je i teže)
 i Armor (HP na stazi). Pomaci klasa i metoda su samo pozitivni. Metode su dve (SpeedUp, AddArmor).
@@ -79,7 +78,7 @@ ako fali unos u config-u, ako roditelj nije registrovan ili je `sealed`, ili ako
 metode nema pomak.
 
 Ako red nasleđivanja ima više od tri deteta, prikazuju se tri nasumična (staza ima tri trake).
-Izgled: `look.family` je `'car'` ili `'bike'`; vozilo se crta kao 3D telo (`render/solid.js`),
+Izgled: `look.family` je `'car'` ili `'bike'` (koren `Vehicle` je `'base'`: šasija, četiri točka i kocka-jezgro, pa izvedena klasa mora da zada svoj `family` i dimenzije); vozilo se crta kao 3D telo (`render/solid.js`),
 kamera vidi zadnju stranu, krov i malo boka. Dodaci za crtanje u `render/vehicleArt.js` su
 `tank`, `cargo`, `cage`, `spare`, `spoiler`, `roofLights`, `number` (na krovu), `engine`,
 `fairing`, `bars` i `stand`; dimenzije su `width` (kod dvotočkaša širina upravljača), `length`,
@@ -97,9 +96,8 @@ Slobodne trake je odmah nude, a code panel je prikazuje u `Vehicle.cs`.
 ## Nova vrsta izuzetka ili power-upa
 
 `config.final.course.types` (ime, šteta, težina) i `config.final.course.pickups` (id, kod, opis,
-težina, `time` za efekte koji traju). Novi power-up dobija efekat u `take` u
-`run/obstaclePhase.js` (efekat koji traje: tajmer u `timers`), boju u `PICKUP_COLORS` i red u
-HUD-u (`render/finalArt.js`).
+težina). Novi power-up dobija efekat u `take` u `run/obstaclePhase.js`, boju u `PICKUP_COLORS`
+i, ako traje, red u HUD-u (`render/finalArt.js`).
 
 ## Skor
 

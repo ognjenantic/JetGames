@@ -5,7 +5,7 @@
  *
  *   nasleđivanje   inherit.base + inherit.perTier × nivo nove klase
  *   poziv metode   call
- *   čist prolaz    dodge.perDodge × combo množilac × brzina / dodge.refSpeed  (× 2 uz Parallel.For())
+ *   čist prolaz    dodge.perDodge × combo množilac × brzina / dodge.refSpeed
  *
  * Zašto ovako: poeni na stazi dolaze samo od izbegnutih zidova. Brže vozilo nosi više po
  * zidu, ali je staza za njega teža; oklop ne nosi poene, nego produžava vožnju. Power-upovi
@@ -24,8 +24,7 @@ export const CATEGORIES = [
 
 export const inheritPoints = (tier, S) => S.inherit.base + S.inherit.perTier * tier
 export const speedFactor = (speed, S) => Math.round((speed / S.dodge.refSpeed) * 10) / 10
-export const dodgePoints = ({ multiplier, speed, double }, S) =>
-  Math.round(S.dodge.perDodge * multiplier * speedFactor(speed, S) * (double ? 2 : 1))
+export const dodgePoints = ({ multiplier, speed }, S) => Math.round(S.dodge.perDodge * multiplier * speedFactor(speed, S))
 
 /**
  * Knjiga poena: beleži svaku dodelu po kategoriji. `breakdown()` je ono što ide u

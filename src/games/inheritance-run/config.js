@@ -69,7 +69,7 @@ export const CONFIG = {
   /*
    * Staza posle kapija je beskonačna: traje dok ne istekne vreme ili HP padne na nulu.
    * Zid ima 1–3 kocke (C# izuzeci) u nasumičnim trakama; slobodna traka je rupa kroz koju
-   * se prolazi čisto (combo), a udarac odnosi HP. U rupi ponekad stoji power-up. Sa
+   * se prolazi čisto (combo), a udarac odnosi HP. U rupi retko stoji power-up. Sa
    * pređenim putem zidovi su sve gušći, češće bez rupe, a vožnja sve brža.
    */
   final: {
@@ -81,13 +81,11 @@ export const CONFIG = {
       // Koliko kocki u zidu: težine za 1, 2 i 3 kocke (3 = ne može se izbeći) na početku i posle `ramp`.
       cubes: { start: [5, 4, 0], end: [1, 5, 2] },
       safeWalls: 3, // prvih nekoliko zidova nikad nema 3 kocke
-      pickupChance: 0.35, // zid sa rupom ima power-up u jednoj rupi
-      // Power-upovi. `time` je trajanje u sekundama (za efekte koji traju).
+      pickupChance: 0.12, // zid sa rupom ima power-up u jednoj rupi (retko)
+      // Power-upovi: lečenje je ređe od štita.
       pickups: [
-        { id: 'heal', code: 'GC.Collect()', hint: '+4 HP', hp: 4, weight: 1 }, // retko
+        { id: 'heal', code: 'GC.Collect()', hint: '+4 HP', hp: 4, weight: 1 },
         { id: 'shield', code: 'try { }', hint: 'hvata 1 izuzetak', weight: 2 },
-        { id: 'double', code: 'Parallel.For()', hint: '2x poeni', time: 6, weight: 2 },
-        { id: 'slow', code: 'Thread.Sleep()', hint: 'usporava', time: 4, factor: 0.6, weight: 2 },
       ],
       streakStep: 3, // na svaka 3 čista zida combo množilac +0.5
       streakMax: 3,

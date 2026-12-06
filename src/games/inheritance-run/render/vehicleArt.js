@@ -77,6 +77,53 @@ function glowPart(ctx, quad, u0, u1, w0, w1, color = TAIL) {
   ctx.restore()
 }
 
+/* ---------- osnovno vozilo (Vehicle) ---------- */
+
+/**
+ * Vehicle, koren hijerarhije: "prototip" bez karoserije. Ravna šasija sa ivicom u boji
+ * proizvoda (kao nacrt), četiri izložena točka na osovinama i kocka-jezgro u gradijentu
+ * logotipa, na kojoj je tablica. Izvedene klase dobijaju pravi oblik (auto, motor, kamion).
+ */
+function drawBase(ctx, v, look, theme, name) {
+  const W = look.width
+  const L = look.length
+  const r = look.wheel / 2
+  const ww = look.wheelW
+  const lift = look.lift
+  const top = lift + look.body
+  const wx = W / 2 + ww * 0.1
+  const rearZ = r + 0.02
+  const frontZ = L - r - 0.02
+
+  // Osovine, pa točkovi (prednji su dalji od kamere).
+  for (const z of [frontZ, rearZ]) line(ctx, v, [-wx, r, z], [wx, r, z], 0.035, CHROME)
+  for (const z of [frontZ, rearZ]) {
+    wheel(ctx, v, -wx, z, r, ww)
+    wheel(ctx, v, wx, z, r, ww)
+  }
+
+  // Šasija: tanka tamna ploča, ivice u boji proizvoda.
+  const edge = Math.max(1, v.scale(0) * 0.012)
+  const chassis = box(ctx, v, { x0: -W / 2 + ww * 0.6, x1: W / 2 - ww * 0.6, y0: lift, y1: top, z0: 0, z1: L }, {
+    rear: DARK,
+    top: [DARK, alpha(theme.accent, 0.16)],
+    side: '#111114',
+    stroke: alpha(theme.accent, 0.9),
+    lineWidth: edge,
+  })
+  glowPart(ctx, chassis, 0.04, 0.2, 0.15, 0.85)
+  glowPart(ctx, chassis, 0.8, 0.96, 0.15, 0.85)
+
+  // Jezgro: kocka u gradijentu logotipa na sredini šasije, sa tablicom.
+  const c = W * 0.3
+  const core = box(ctx, v, { x0: -c, x1: c, y0: top, y1: top + c * 1.3, z0: L * 0.22, z1: L * 0.72 }, {
+    ...bodyPaint(ctx, theme),
+    stroke: 'rgba(255, 255, 255, 0.35)',
+    lineWidth: edge,
+  })
+  plate(ctx, core, name)
+}
+
 /* ---------- automobili i kamioni ---------- */
 
 function drawCar(ctx, v, look, theme, name) {
@@ -404,6 +451,7 @@ export function drawVehicle(ctx, P, { look, name, x, y, z, tilt, bob, theme, pop
   ctx.scale(scale, scale)
   ctx.translate(-ax, -ay)
   if (look.family === 'bike') drawBike(ctx, v, look, theme)
+  else if (look.family === 'base') drawBase(ctx, v, look, theme, name)
   else drawCar(ctx, v, look, theme, name)
   ctx.restore()
 }

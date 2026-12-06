@@ -696,14 +696,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       rings.push({ x, y, w: 0.7 * s, h: 0.4 * s, age: 0, life: 0.45, spread: 1.2, color })
     },
 
-    /** Čist prolaz kroz zid: kratak talas oko vozila (jači kad combo množilac poraste). */
-    dodge(view, up) {
-      const { x, y, s } = carPoint(view)
-      const color = up ? theme.accent : theme.accent
-      rings.push({ x, y, w: 0.8 * s, h: 0.45 * s, age: 0, life: 0.35, spread: up ? 1.8 : 1, color })
-      if (up) burst(x, y, [theme.from, theme.via, theme.to, '#ffffff'], 24)
-    },
-
     /** Pokupljen pickup (ili štit koji je uhvatio izuzetak): prsten i iskre u boji pickup-a. */
     pickup(view, color) {
       const { x, y, s } = carPoint(view)

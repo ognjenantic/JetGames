@@ -134,6 +134,8 @@ export function createGameSession({ duration = GAME_DURATION, onEnd, dock = 'top
       }))
       if (label) get().popup(label, points < 0 ? 'danger' : 'accent', { points, ...options })
       // Arkadni odziv table: greška je trese i ivica bljesne crveno, velika nagrada bljesne u boji proizvoda.
+      // `options.fx === false` gasi taj odziv (tihi poeni, npr. čist prolaz u Rider-u).
+      if (options.fx === false) return
       if (points < 0) get().fx('shake', { tone: 'danger', strength: points <= -50 ? 9 : 5 })
       else if (points >= 100) get().fx('edge')
     },

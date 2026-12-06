@@ -65,10 +65,10 @@ export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = 
 
 /**
  * Power-up u rupi zida: lebdeća kugla koja se okreće i poskakuje, iznad nje kod
- * (`GC.Collect()`, `try { }`, `Parallel.For()`, `Thread.Sleep()`) i efekat. Boje iz C# teme:
- * lečenje tirkizna (metoda), štit plava (ključna reč), 2x roze (broj), usporenje (string).
+ * (`GC.Collect()`, `try { }`) i efekat. Boje iz C# teme: lečenje tirkizna (metoda),
+ * štit plava (ključna reč).
  */
-const PICKUP_COLORS = { heal: CODE_COLORS.method, shield: CODE_COLORS.keyword, double: CODE_COLORS.number, slow: CODE_COLORS.string }
+const PICKUP_COLORS = { heal: CODE_COLORS.method, shield: CODE_COLORS.keyword }
 export const pickupColor = (pickup) => PICKUP_COLORS[pickup.id] ?? CODE_COLORS.method
 
 export function drawPickup(ctx, P, obstacle, z, { elapsed = 0, fade = 1, glow = true } = {}) {
@@ -188,27 +188,6 @@ export function drawFinalHud(ctx, view, theme, width, refSpeed) {
   row('distance', `${final.meters} m`, theme.accent)
   row('speed', `${Math.round(final.speed)} · x${(Math.round((final.scoreSpeed / refSpeed) * 10) / 10).toFixed(1)}`)
   row('clean', final.streak > 0 ? `${final.streak} · x${final.multiplier}` : '—', final.streak > 0 ? theme.via : theme.muted)
-  // Aktivni power-upovi u jednom redu (najviše dva sa vremenom i štit).
-  const active = [
-    final.shield && { text: 'try', color: PICKUP_COLORS.shield },
-    final.double > 0 && { text: `2x ${Math.ceil(final.double)}s`, color: PICKUP_COLORS.double },
-    final.slow > 0 && { text: `sleep ${Math.ceil(final.slow)}s`, color: PICKUP_COLORS.slow },
-  ].filter(Boolean)
-  ty += lineH
-  ctx.font = `${Math.round(12 * scale)}px ${MONO}`
-  ctx.textAlign = 'left'
-  ctx.fillStyle = theme.muted
-  ctx.fillText('power', x + pad, ty)
-  ctx.textAlign = 'right'
-  if (active.length === 0) {
-    ctx.fillText('—', x + w - pad, ty)
-  } else {
-    let right = x + w - pad
-    for (const item of [...active].reverse()) {
-      ctx.fillStyle = item.color
-      ctx.fillText(item.text, right, ty)
-      right -= ctx.measureText(item.text).width + 8 * scale
-    }
-  }
+  row('try { }', final.shield ? 'aktivan' : '—', final.shield ? PICKUP_COLORS.shield : theme.muted)
   ctx.restore()
 }

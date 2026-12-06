@@ -20,16 +20,16 @@
 export class Vehicle {
   static id = 'Vehicle'
   static sealed = false
+  // Osnovno vozilo je "prototip": šasija, četiri točka i kocka-jezgro (render/vehicleArt.js
+  // drawBase). Izvedene klase biraju family ('car' ili 'bike') i svoje dimenzije.
   static look = {
-    family: 'car',
-    width: 0.6, // širina karoserije (trake)
-    length: 1.3, // dužina (trake)
-    body: 0.24, // visina karoserije
-    cabin: 0.62, // širina kabine u odnosu na karoseriju (0 = bez kabine)
-    cabinH: 0.2,
-    lift: 0.05, // razmak od tla
-    wheel: 0.16, // visina točka
-    wheelW: 0.1,
+    family: 'base',
+    width: 0.66, // širina (trake)
+    length: 1.2, // dužina (trake)
+    body: 0.07, // visina šasije
+    lift: 0.1, // razmak od tla
+    wheel: 0.26, // prečnik točka
+    wheelW: 0.11,
   }
 
   /**

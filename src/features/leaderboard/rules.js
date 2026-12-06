@@ -12,7 +12,7 @@
  * - web-stack-memory: do 300 po paru + bonus runde, očišćena runda dodaje vreme.
  * - agent-chase: očišćen lavirint vraća sat na puno; uhvaćeni agenti do 1600.
  * - query-racer: najviše 10 upita, pa kraj (`completed`).
- * - inheritance-run: kapije + beskonačna staza do isteka sata ili HP-a (~3000 za savršenu partiju).
+ * - inheritance-run: kapije + beskonačna staza do isteka sata ili HP-a (~2500 za savršenu partiju).
  */
 export const MAX_SCORE = {
   'malloc-tower': 250_000,

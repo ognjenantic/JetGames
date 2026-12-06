@@ -108,20 +108,20 @@ export default function InheritanceRun({ session, product }) {
             break
           case 'dodge': {
             const points = dodgePoints(event, S)
-            addScore(ledger.add('dodge', points))
+            // Bez oznake i bez efekta na tabli: poeni se samo dodaju u skor.
+            addScore(ledger.add('dodge', points), null, { fx: false })
             const steps = CONFIG.final.course.streakStep
             setCombo(event.streak, {
               multiplier: event.multiplier,
               progress: event.multiplier >= CONFIG.final.course.streakMax ? 1 : (event.streak % steps) / steps,
             })
-            renderer.dodge(run.view(), event.up)
             sfx.play('dodge', { step: event.streak })
             break
           }
           case 'pickup': {
             const { pickup } = event
             renderer.pickup(run.view(), pickupColor(pickup))
-            sfx.play(pickup.id === 'shield' ? 'shield' : pickup.id === 'heal' ? 'pickup' : 'powerup')
+            sfx.play(pickup.id === 'shield' ? 'shield' : 'pickup')
             break
           }
           case 'blocked':
