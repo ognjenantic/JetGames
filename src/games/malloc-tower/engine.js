@@ -46,7 +46,11 @@ function cutKind(ratio, side) {
 const align16 = (n) => Math.ceil(n / 16) * 16
 const randomPfn = () => 0x1a0 + Math.floor(Math.random() * 0x260)
 
-export function createEngine() {
+/**
+ * layout (render.js `layoutFor`): uska tabla (telefon uspravno) ima kraći hod bloka (`range`),
+ * sporije klizanje (`speedScale`) i više blokove (`blockH`), da bi kadar bio uži, a sve krupnije.
+ */
+export function createEngine({ range = RANGE, speedScale = 1, blockH = BLOCK_H } = {}) {
   const base = { x: CENTER - START_W / 2, w: START_W }
   const tower = []
   const pages = [{ vpn: VPN_BASE, pfn: randomPfn() }]
@@ -81,9 +85,9 @@ export function createEngine() {
 
   const top = () => tower.at(-1) ?? base
   const level = () => tower.length
-  const speedFor = (n) => Math.min(SPEED.max, SPEED.start + SPEED.perBlock * n)
+  const speedFor = (n) => Math.min(SPEED.max, SPEED.start + SPEED.perBlock * n) * speedScale
   const pageIndex = () => Math.floor(level() / PAGE_BLOCKS)
-  const rowY = (n) => BASE_Y - (n + 1) * BLOCK_H
+  const rowY = (n) => BASE_Y - (n + 1) * blockH
 
   function spawn(events) {
     const w = top().w
@@ -91,7 +95,7 @@ export function createEngine() {
     const page = pageIndex()
     const swap = page >= 2 && !lastSwap && Math.random() < SWAP_CHANCE
     lastSwap = swap
-    const center = CENTER - dir * RANGE
+    const center = CENTER - dir * range
     current = {
       c: center,
       w,
@@ -146,11 +150,11 @@ export function createEngine() {
       if (!current) return events
       current.age += dt
       current.c += current.dir * current.speed * dt
-      if (current.c > CENTER + RANGE) {
-        current.c = CENTER + RANGE - (current.c - CENTER - RANGE)
+      if (current.c > CENTER + range) {
+        current.c = CENTER + range - (current.c - CENTER - range)
         current.dir = -1
-      } else if (current.c < CENTER - RANGE) {
-        current.c = CENTER - RANGE + (CENTER - RANGE - current.c)
+      } else if (current.c < CENTER - range) {
+        current.c = CENTER - range + (CENTER - range - current.c)
         current.dir = 1
       }
       return events
@@ -204,7 +208,7 @@ export function createEngine() {
           learn('swap')
         }
         lastEvent = { ok: true, text: block.call, detail: `→ ${hex(block.addr)}` }
-        events.push({ type: 'perfect', points, combo, x: CENTER, y: block.y, cx: px + w / 2, w, swap: block.swap })
+        events.push({ type: 'perfect', points, combo, x: CENTER, y: block.y, cx: px + w / 2, w, swap: block.swap, grown })
         if (grown) {
           lastEvent = { ok: true, text: `realloc(p, ${Math.round(w)})`, detail: `+${grown} B` }
           events.push({ type: 'realloc', grown, y: block.y, cx: px + w / 2, w })

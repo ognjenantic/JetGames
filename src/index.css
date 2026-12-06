@@ -277,7 +277,8 @@
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--popup-drift)), calc(-50% - 48px)) rotate(var(--popup-rotate)) scale(0.85);
+    transform: translate(calc(-50% + var(--popup-drift)), calc(-50% - var(--popup-rise, 48px))) rotate(var(--popup-rotate))
+      scale(0.85);
   }
 }
 @keyframes score-popup-danger {

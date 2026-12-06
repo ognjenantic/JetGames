@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
 import { COMBO_STEP, comboMultiplier, createEngine } from './engine.js'
-import { createRenderer, readTheme } from './render.js'
+import { createRenderer, layoutFor, readTheme } from './render.js'
 
 const DROP_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'ArrowDown', 'KeyS'])
 const DEATH_DELAY = 1500 // ms: igrač vidi SIGSEGV pre ekrana sa rezultatom
@@ -33,9 +33,11 @@ export default function MallocTower({ session, product }) {
   const [hud, setHud] = useState({ width: 256, used: 0, leaked: 0, frag: 0, vpn: 0x5591a, last: null, swap: false })
 
   useEffect(() => {
-    const engine = createEngine()
+    // Oblik table na početku bira raspored partije (uska tabla na telefonu: kraći hod, viši blokovi).
+    const layout = layoutFor(boxRef.current.clientWidth, boxRef.current.clientHeight)
+    const engine = createEngine(layout)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), { reducedMotion })
+    const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), { reducedMotion, layout })
     let frame
     let last = performance.now()
     let deathTimer
@@ -60,7 +62,17 @@ export default function MallocTower({ session, product }) {
     function apply(events) {
       if (events.length === 0) return
       const { addScore, setCombo, popup, announce, setSummary, fx } = session.getState()
-      const at = (x, y) => renderer.clientPoint(x, y)
+      // Oznake idu pored tornja, ispod vrha (gde se ništa ne kreće), po mogućstvu na zadatoj strani;
+      // nova oznaka na istoj strani sklanja staru. U jednom spuštanju (npr. greška + prekid niza +
+      // swapped out) svaka strana dobija samo jednu oznaku. Kada pored tornja nema mesta (uska tabla),
+      // oznaka ide u dok na vrhu table, iznad bloka koji klizi.
+      const taken = new Set()
+      const side = (prefer) => {
+        const spot = renderer.sideSpot(engine.view(), prefer, taken)
+        if (!spot) return {}
+        taken.add(spot.side)
+        return { at: spot.at, anchor: spot.anchor, slot: spot.side }
+      }
       const meter = (combo) => {
         const multiplier = comboMultiplier(combo)
         setCombo(combo, { multiplier, progress: multiplier >= 3 ? 1 : (combo % COMBO_STEP) / COMBO_STEP })
@@ -69,10 +81,11 @@ export default function MallocTower({ session, product }) {
         switch (event.type) {
           case 'perfect': {
             addScore(event.points, `+${event.points}`, {
-              // Poeni desno od tornja, da se ne preklapaju sa greškama i blokom koji stiže.
-              at: at(event.cx + event.w / 2 + 70, event.y + 12),
+              ...side('right'),
               variant: 'alloc',
-              sub: event.swap ? 'swapped in · 2x' : 'aligned',
+              sub: [event.swap ? 'swapped in · 2x' : 'aligned', event.grown && `realloc +${event.grown} B`]
+                .filter(Boolean)
+                .join(' · '),
             })
             meter(event.combo)
             const multiplier = comboMultiplier(event.combo)
@@ -91,12 +104,13 @@ export default function MallocTower({ session, product }) {
             const lost = session.getState().combo
             const [text, sub] = CUT_LABEL[event.kind](event)
             addScore(event.points)
-            // Greška iskače na strani na kojoj je višak odsečen.
-            const edge = event.side === 'right' ? event.piece.x + event.piece.w + 110 : event.piece.x - 110
-            popup(text, 'danger', { at: at(edge, event.y + 12), variant: 'alloc', sub })
+            // Greška iskače na strani na kojoj je višak odsečen, prekid niza na drugoj.
+            popup(text, 'danger', { ...side(event.side), variant: 'alloc', sub })
             meter(0)
             if (event.kind !== 'misaligned') fx('shake', { tone: 'danger', strength: event.kind === 'fragmentation' ? 8 : 5 })
-            if (lost >= BROKEN_STREAK) popup(`Niz od ${lost} prekinut`, 'danger', { variant: 'alloc' })
+            if (lost >= BROKEN_STREAK) {
+              popup(`Niz od ${lost} prekinut`, 'danger', { ...side(event.side === 'right' ? 'left' : 'right'), variant: 'alloc' })
+            }
             renderer.cut(event)
             sfx.play('place', { step: 0 })
             sfx.play('slice', { big: event.kind === 'fragmentation' })
@@ -115,7 +129,7 @@ export default function MallocTower({ session, product }) {
             break
           }
           case 'swap':
-            popup('swapped out', 'danger', { variant: 'alloc', sub: 'major page fault · 2x poena' })
+            popup('swapped out', 'danger', { ...side('left'), variant: 'alloc', sub: 'major page fault · 2x poena' })
             sfx.play('swapout')
             break
           case 'segfault':
