@@ -1,5 +1,5 @@
 import { CODE_COLORS } from './syntax.js'
-import { CUBE, drawCube, drawFinalHud, drawPickup, drawShard, hudHeight, pickupColor } from './finalArt.js'
+import { CUBE, drawCube, drawFinalHud, drawPickup, drawShard } from './finalArt.js'
 import { MONO, drawText, fitSize } from './text.js'
 import { drawVehicle as drawVehicleArt } from './vehicleArt.js'
 
@@ -540,24 +540,9 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
   /* ---------- pregled sledećeg reda (telefon) ---------- */
 
-  /** Kartice sledećeg reda kapija ili sledećeg zida kocki, po trakama; null kad nema šta da se pokaže. */
+  /** Kartice sledećeg reda kapija, po trakama; null kad nema šta da se pokaže (i na stazi sa zidovima). */
   function previewOf(view) {
-    const final = view.final
-    if (final) {
-      if (final.mode !== 'drive') return null
-      const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
-      if (!next) return null
-      const wall = final.obstacles.filter((o) => o.wall === next.wall)
-      // Svaka traka: kocka (izuzetak i šteta), pickup (kod i efekat) ili prazno (prolaz).
-      const cards = CONFIG_LANES.map((lane) => {
-        const item = wall.find((o) => o.lane === lane)
-        if (!item) return { lane, name: 'prolaz', hints: ['✓ +combo'], color: theme.accent, clear: true }
-        if (item.kind === 'pickup') return { lane, code: item.pickup.code, hints: [item.pickup.hint], color: pickupColor(item.pickup) }
-        return { lane, name: item.type.id.replace(/Exception$/, ''), hints: [`−${item.type.damage} HP`], color: theme.danger }
-      })
-      return { title: 'catch', z: next.z - view.distance, cards, appear: 1 }
-    }
-    if (final || !view.next) return null
+    if (view.final || !view.next) return null
     const row = view.next
     const z = row.z - view.distance
     if (z > FAR) return null
@@ -568,26 +553,23 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       hints: gate.hint ? gate.hint.split(' · ') : [],
       color: gateColor(gate),
     }))
-    return { title: 'next', z, cards, appear }
+    return { z, cards, appear }
   }
 
   /**
-   * Tri kartice na nebu (levo, sredina, desno = trake): kod kapije i pregled efekta, ili
-   * izuzetak i šteta kocke. Kartica trake u kojoj je vozilo je istaknuta. Bez sjaja
+   * Tri kartice na nebu (levo, sredina, desno = trake): kod kapije i pregled efekta (samo za
+   * redove kapija; na stazi sa zidovima nema pregleda). Kartica trake u kojoj je vozilo je istaknuta. Bez sjaja
    * (shadowBlur), da ne košta na telefonu.
    */
   function drawPreview(view) {
     const preview = previewOf(view)
     if (!preview) return
-    const portrait = width < height
-    // HUD završne faze (gore levo): uspravno kartice idu ispod njega, položeno desno od njega.
-    const hud = view.final ? Math.max(0.75, Math.min(1.2, width / 900)) : 0
-    const left = !portrait && hud ? 236 * hud + 8 : 10
+    const left = 10
     const gap = 8
     const cardW = Math.min(170, (width - left - 10 - gap * 2) / 3)
     // Iznad kartica je red sa naslovom. Nisko nebo (telefon položeno): kartica je kod u jednom
     // redu i efekat u jednom redu, da ne pokrije stazu.
-    const top = (portrait && hud ? 16 * hud + hudHeight(width) + 12 : 8) + 16
+    const top = 24
     const flat = horizon - top < 120
     const hintSize = flat ? 11 : Math.min(13, Math.max(10, cardW * 0.095))
     const codeSize = flat ? 15 : Math.min(22, cardW * 0.15)
@@ -604,8 +586,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     ctx.save()
     ctx.globalAlpha = alphaAll
     // Naslov: šta je sledeće i koliko je daleko.
-    const label = { next: '// sledeći red', catch: '// sledeći zid' }[preview.title]
-    drawText(ctx, label, x0, y - 7, 11, { weight: 500, align: 'left', baseline: 'bottom', color: theme.muted })
+    drawText(ctx, '// sledeći red', x0, y - 7, 11, { weight: 500, align: 'left', baseline: 'bottom', color: theme.muted })
     drawText(ctx, `${Math.max(0, Math.round(preview.z))} m`, x0 + total, y - 7, 11, {
       weight: 600,
       align: 'right',
@@ -627,10 +608,10 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
 
       const maxWidth = cardW - 12
       const cx = x + cardW / 2
-      // Gornji deo kartice: kod (jedan ili dva reda) ili ime izuzetka, centrirano u visini.
-      if (card.code && flat) {
+      // Gornji deo kartice: kod (jedan ili dva reda), centriran u visini.
+      if (flat) {
         drawText(ctx, card.code, cx, y + 8 + codeH / 2, codeSize, { code: true, maxWidth })
-      } else if (card.code) {
+      } else {
         const lines = codeLines(card.code, codeSize, maxWidth)
         const linesH = lines.reduce((sum, line) => sum + line.size * 1.1, 0)
         let cy = y + 8 + (codeH - linesH) / 2
@@ -638,17 +619,10 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
           drawText(ctx, line.text, cx, cy + line.size * 0.55, line.size, { code: true })
           cy += line.size * 1.1
         }
-      } else {
-        const size = fitSize(ctx, card.name, codeSize * 0.8, maxWidth, 700)
-        drawText(ctx, card.name, cx, y + 8 + codeH / 2, size, { weight: 700, color: card.clear ? card.color : '#ffd7dc' })
       }
       let ty = y + 8 + codeH + 2
       for (const hint of flat ? [card.hints.join(' · ')] : card.hints) {
-        drawText(ctx, hint, cx, ty + hintSize * 0.6, hintSize, {
-          weight: card.code ? 500 : 700,
-          color: card.code ? (active ? theme.fg : theme.muted) : card.color,
-          maxWidth,
-        })
+        drawText(ctx, hint, cx, ty + hintSize * 0.6, hintSize, { weight: 500, color: active ? theme.fg : theme.muted, maxWidth })
         ty += hintSize * 1.25
       }
     }

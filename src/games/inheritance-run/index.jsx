@@ -66,13 +66,13 @@ export default function InheritanceRun({ session, product }) {
 
     function apply(events) {
       if (events.length === 0) return
-      const { addScore, popup, setCombo, setSummary, end, fx } = session.getState()
+      const { addScore, setCombo, setSummary, end, fx } = session.getState()
       const overCar = (height = 1.3) => {
         const view = run.view()
         return renderer.clientPoint(view.x, 0, view.y + height)
       }
       // Svaki poen ide kroz knjigu (pregled na rezultatu), pa u skor sesije. Oznake iskaču samo za
-      // kapije (klasa ili metoda) i za lečenje; staza inače ne piše ništa preko table, da se vidi put.
+      // kapije (klasa ili metoda); staza ne piše ništa preko table, poeni se samo dodaju u skor.
       const award = (category, points, sub, at = overCar()) => addScore(ledger.add(category, points), `+${points}`, { at, sub })
       for (const event of events) {
         switch (event.type) {
@@ -120,7 +120,6 @@ export default function InheritanceRun({ session, product }) {
           }
           case 'pickup': {
             const { pickup } = event
-            if (pickup.hp) popup(`+${pickup.hp} HP`, 'accent', { at: overCar(0.35), variant: 'terminal', sub: pickup.code })
             renderer.pickup(run.view(), pickupColor(pickup))
             sfx.play(pickup.id === 'shield' ? 'shield' : pickup.id === 'heal' ? 'pickup' : 'powerup')
             break

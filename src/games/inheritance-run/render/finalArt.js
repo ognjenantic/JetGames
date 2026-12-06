@@ -119,8 +119,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r)
 }
 
-/** Visina HUD-a staze (px), da pregled na nebu (telefon uspravno) stane ispod njega. */
-export const hudHeight = (width) => {
+/** Visina HUD-a staze (px). */
+const hudHeight = (width) => {
   const scale = hudScale(width)
   return 14 * scale * 1.4 + 18 * scale * 6 // naslov + 5 redova
 }
@@ -186,7 +186,7 @@ export function drawFinalHud(ctx, view, theme, width, refSpeed) {
   ctx.fillText(`${final.hp}/${final.maxHp}`, x + w - pad, ty)
 
   row('distance', `${final.meters} m`, theme.accent)
-  row('speed', `${Math.round(final.speed)} · x${(Math.round((final.speed / refSpeed) * 10) / 10).toFixed(1)}`)
+  row('speed', `${Math.round(final.speed)} · x${(Math.round((final.scoreSpeed / refSpeed) * 10) / 10).toFixed(1)}`)
   row('clean', final.streak > 0 ? `${final.streak} · x${final.multiplier}` : '—', final.streak > 0 ? theme.via : theme.muted)
   // Aktivni power-upovi u jednom redu (najviše dva sa vremenom i štit).
   const active = [

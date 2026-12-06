@@ -4,8 +4,8 @@ import { currentLane, drive } from './drive.js'
  * Beskonačna staza sa preprekama (posle kapija). Traje dok ne istekne vreme partije
  * ili HP padne na nulu. Zidovi od kocki (C# izuzeci) stoje preko staze, a slobodna
  * traka u zidu je rupa: zid pređen kroz rupu je čist prolaz i gradi combo (množilac na
- * svaka config.final.course.streakStep), udarac odnosi HP po vrsti izuzetka, uspori
- * vozilo i prekida combo. Zid od tri kocke nema rupu, pa se bira najslabija kocka.
+ * svaka config.final.course.streakStep), udarac odnosi HP po vrsti izuzetka i prekida
+ * combo (brzinu ne dira). Zid od tri kocke nema rupu, pa se bira najslabija kocka.
  *
  * Zidovi se prave unapred, malo ispred vozila. Sa pređenim putem (do `ramp` metara)
  * razmak zidova se smanjuje, a zidova bez rupe je sve više; brzina raste i dalje.
@@ -98,11 +98,17 @@ export function createObstaclePhase(state, config) {
   }
   buildAhead()
 
-  /** Ciljna brzina staze: brzina vozila + ubrzanje po pređenom putu, usporeno uz Thread.Sleep(). */
+  /**
+   * Brzina staze: brzina vozila + ubrzanje po pređenom putu. Po njoj se računaju poeni, pa
+   * Thread.Sleep() (usporenje) ne smanjuje poene, a udarac ne uspori vozilo: brzina se ne kažnjava.
+   */
+  const courseSpeed = () =>
+    Math.min(config.run.maxSpeed, state.vehicle.speed + (C.speedRamp * Math.max(0, state.distance - start)) / C.ramp)
+
+  /** Dodatak na brzinu vozila za drive(): brzina staze, usporena uz Thread.Sleep(). */
   function speedBonus() {
-    const base = Math.min(config.run.maxSpeed, state.vehicle.speed + C.speedRamp * Math.max(0, state.distance - start) / C.ramp)
     const slow = timers.slow > 0 ? pickupById.slow.factor : 1
-    return base * slow - state.vehicle.speed
+    return courseSpeed() * slow - state.vehicle.speed
   }
 
   function take(item, events) {
@@ -134,7 +140,6 @@ export function createObstaclePhase(state, config) {
         item.resolved = 'smashed'
         stats.smashed++
         hp = Math.max(0, hp - item.type.damage)
-        state.speed *= 1 - C.knock
         damageBy[item.type.id] = (damageBy[item.type.id] ?? 0) + 1
         events.push({ type: 'smash', obstacle: item, damage: item.type.damage, hp, lost: streak })
       }
@@ -149,7 +154,7 @@ export function createObstaclePhase(state, config) {
         streak,
         multiplier: multiplier(streak),
         up: multiplier(streak) > before,
-        speed: state.speed,
+        speed: courseSpeed(),
         double: timers.double > 0,
       })
     } else {
@@ -200,6 +205,7 @@ export function createObstaclePhase(state, config) {
         maxHp,
         meters: Math.max(0, Math.round(state.distance - start)),
         speed: state.speed,
+        scoreSpeed: courseSpeed(),
         shield,
         double: timers.double,
         slow: timers.slow,

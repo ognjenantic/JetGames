@@ -78,14 +78,13 @@ export const CONFIG = {
       ramp: 700, // na ovoliko metara staze težina dostiže "end" vrednosti (brzina raste i dalje)
       spacing: { start: 24, end: 12 }, // razmak zidova
       speedRamp: 14, // brzina vožnje raste za +14 na svakih `ramp` metara (do run.maxSpeed)
-      knock: 0.25, // deo brzine koji vozilo izgubi pri udarcu
       // Koliko kocki u zidu: težine za 1, 2 i 3 kocke (3 = ne može se izbeći) na početku i posle `ramp`.
       cubes: { start: [5, 4, 0], end: [1, 5, 2] },
       safeWalls: 3, // prvih nekoliko zidova nikad nema 3 kocke
       pickupChance: 0.35, // zid sa rupom ima power-up u jednoj rupi
       // Power-upovi. `time` je trajanje u sekundama (za efekte koji traju).
       pickups: [
-        { id: 'heal', code: 'GC.Collect()', hint: '+4 HP', hp: 4, weight: 3 },
+        { id: 'heal', code: 'GC.Collect()', hint: '+4 HP', hp: 4, weight: 1 }, // retko
         { id: 'shield', code: 'try { }', hint: 'hvata 1 izuzetak', weight: 2 },
         { id: 'double', code: 'Parallel.For()', hint: '2x poeni', time: 6, weight: 2 },
         { id: 'slow', code: 'Thread.Sleep()', hint: 'usporava', time: 4, factor: 0.6, weight: 2 },
