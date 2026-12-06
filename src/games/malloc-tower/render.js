@@ -4,17 +4,18 @@ import { hex } from './terms.js'
 /*
  * Crtanje Malloc Tower-a na canvas. Samo čita engine.view(), ne menja stanje igre.
  *
- * Izgled je kao memorijska mapa procesa u debuggeru: levo lenjir sa adresama
- * (Memory View), u sredini toranj blokova na heap-u iznad .bss/.data/.text
- * segmenata, preko tornja trake stranica od 4 KiB, desno tabela stranica
- * (VPN → PFN), a na vrhu ekrana stack koji raste naniže. Svaki blok ima
- * ćelije od 16 B, poziv alokacije i veličinu. Boje blokova idu kroz gradijent
- * CLion logotipa (product.colors) kako toranj raste.
+ * Izgled je kao memorijska mapa procesa: u sredini toranj blokova na heap-u
+ * iznad .bss/.data/.text segmenata (iste širine kao početni blok), preko tornja
+ * trake stranica (granica stranice je mesto page fault-a), a na vrhu ekrana
+ * stack. Svaki blok ima ćelije od 16 B, poziv alokacije i veličinu. Boje
+ * blokova idu kroz gradijent CLion logotipa (product.colors) kako toranj raste.
+ * Namerno bez sitnih adresa i tabela: samo ono što pomaže igri.
  */
 
 const MONO = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace'
-const RULER_X = 136 // desna ivica lenjira sa adresama
-const TABLE_X = 902 // leva ivica tabele stranica
+// Granice pojasa heap-a (trake stranica, mesto za oznake pored tornja); van njih je prazan rub.
+const RULER_X = 136
+const TABLE_X = 902
 // Uska tabla (telefon uspravno): viši blokovi i kadar koji obuhvata samo hod centra bloka (na krajevima
 // hoda pola bloka izađe iz kadra), pa je sve krupnije. Hod je i malo duži nego na desktopu (260 > 256 B),
 // da blok već na početku može da promaši toranj (SIGSEGV); klizanje je malo sporije, jer je kadar uži.
@@ -100,7 +101,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
   let outlines = []
   let settles = new Map() // n bloka -> preostalo vreme bljeska posle spuštanja
   let death = null
-  let hexRows = []
 
   /** Boja bloka po visini: ide napred-nazad kroz gradijent logotipa. */
   const gradientAt = (t) => (t < 0.5 ? mix(theme.from, theme.via, t * 2) : mix(theme.via, theme.to, (t - 0.5) * 2))
@@ -113,13 +113,9 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
   const kadarLeft = () => Math.max(0, -ox / scale)
   const rowOf = (y) => Math.round((BASE_Y - y) / BH) - 1
 
-  function makeHex() {
-    hexRows = Array.from({ length: 48 }, () => Array.from({ length: 8 }, randomByte).join(' '))
-  }
-
   /* ---------- pozadina ---------- */
 
-  function drawBackground(elapsed) {
+  function drawBackground() {
     ctx.fillStyle = theme.ink
     ctx.fillRect(0, 0, width, height)
 
@@ -136,27 +132,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       ctx.fillStyle = g
       ctx.fillRect(0, 0, width, height)
     }
-
-    // Hex dump u pozadini, kao sirovi bajtovi u Memory View-u; klizi sporije od tornja (paralaksa).
-    const line = 18
-    const fontSize = 11
-    ctx.font = `${fontSize}px ${MONO}`
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    const shift = (cam * scale * 0.35) % line
-    const startRow = Math.floor((cam * scale * 0.35) / line)
-    const cols = Math.ceil(width / 230)
-    for (let r = -1; r < height / line + 1; r++) {
-      const y = r * line + shift
-      for (let c = 0; c < cols; c++) {
-        const text = hexRows[(((startRow - r + c * 7) % hexRows.length) + hexRows.length) % hexRows.length]
-        const twinkle = reducedMotion ? 0 : Math.sin(elapsed * 0.8 + r * 1.7 + c * 2.3) * 0.015
-        ctx.globalAlpha = 0.045 + twinkle
-        ctx.fillStyle = theme.muted
-        ctx.fillText(text, c * 230 + 12, y)
-      }
-    }
-    ctx.globalAlpha = 1
   }
 
   /* ---------- memorijska mapa ---------- */
@@ -189,11 +164,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
     ctx.fillStyle = theme.fg
     const left = kadarLeft()
     ctx.fillText('▼ stack', left + 14, h / 2)
-    ctx.fillStyle = theme.muted
-    ctx.fillText("0x7ffc'd3a0'0000", left + 26 + ctx.measureText('▼ stack').width, h / 2)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = theme.unused
-    ctx.fillText('· · ·  unmapped  · · ·', CENTER, h + 14)
   }
 
   function drawPages(view) {
@@ -210,7 +180,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       }
       ctx.fillStyle = theme.unused
       ctx.textAlign = 'left'
-      ctx.fillText(`page ${(view.pages[p]?.vpn ?? 0).toString(16)} · 4 KiB`, Math.max(RULER_X, kadarLeft()) + 10, bottom - 6)
+      ctx.fillText(`stranica ${p + 1}`, Math.max(RULER_X, kadarLeft()) + 10, bottom - 6)
       if (p === 0) continue
       ctx.save()
       ctx.strokeStyle = alpha(theme.via, 0.35)
@@ -223,17 +193,17 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
     }
   }
 
-  /** .bss, .data i .text ispod heap-a: heap počinje odmah iznad .bss-a (brk). */
+  /** .bss, .data i .text ispod heap-a (iste širine kao početni blok): heap počinje odmah iznad .bss-a. */
   function drawSegments() {
     const segments = [
-      ['.bss', 'neinicijalizovano', mix(theme.raised, theme.via, 0.18)],
-      ['.data', 'globalne', mix(theme.raised, theme.via, 0.1)],
-      ['.text', 'kod', mix(theme.raised, theme.ink, 0.2)],
+      ['.bss', mix(theme.raised, theme.via, 0.18)],
+      ['.data', mix(theme.raised, theme.via, 0.1)],
+      ['.text', mix(theme.raised, theme.ink, 0.2)],
     ]
-    const w = START_W + 120
+    const w = START_W
     const x = CENTER - w / 2
     ctx.textBaseline = 'middle'
-    segments.forEach(([name, note, fill], i) => {
+    segments.forEach(([name, fill], i) => {
       const y = BASE_Y + i * 30
       ctx.fillStyle = fill
       ctx.beginPath()
@@ -243,54 +213,10 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       ctx.lineWidth = 1
       ctx.stroke()
       ctx.font = font(12, 600)
-      ctx.textAlign = 'left'
-      ctx.fillStyle = theme.fg
-      ctx.fillText(name, x + 12, y + 15)
-      ctx.font = font(11)
+      ctx.textAlign = 'center'
       ctx.fillStyle = theme.muted
-      ctx.textAlign = 'right'
-      ctx.fillText(note, x + w - 12, y + 15)
+      ctx.fillText(name, CENTER, y + 15)
     })
-    ctx.font = font(10)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = theme.unused
-    ctx.fillText("0x0000'0040'0000", CENTER, BASE_Y + 104)
-    ctx.textAlign = 'left'
-    ctx.fillStyle = theme.muted
-    ctx.fillText('heap ▲', x + w + 12, BASE_Y - 8)
-  }
-
-  /** Lenjir sa adresama kao u Memory View-u; adresa vrha je u boji proizvoda. */
-  function drawRuler(view) {
-    ctx.fillStyle = alpha(theme.line, 0.8)
-    ctx.fillRect(RULER_X, top - cam, 1, WORLD_H - top)
-    ctx.font = font(11)
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'right'
-    const last = view.tower.length - 1
-    view.tower.forEach((b, i) => {
-      const y = b.y + BH / 2
-      if (y + cam < top + 30 || y + cam > WORLD_H) return
-      ctx.fillStyle = i === last ? theme.accent : theme.unused
-      ctx.fillText(hex(b.addr, 8), RULER_X - 10, y)
-    })
-    if (view.current) {
-      ctx.fillStyle = theme.fg
-      ctx.fillText(`▸ ${hex(view.current.addr, 8)}`, RULER_X - 10, view.current.y + BH / 2)
-    }
-  }
-
-  /** brk: granica heap-a se penje sa vrhom tornja. */
-  function drawBrk(view) {
-    const top = view.tower.at(-1) ?? { ...view.base, y: BASE_Y - BH }
-    const y = top.y
-    ctx.fillStyle = alpha(theme.accent, 0.7)
-    ctx.fillRect(top.x + top.w + 6, y, 10, 1)
-    ctx.font = font(10)
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    ctx.fillStyle = alpha(theme.accent, 0.85)
-    ctx.fillText('◂ brk', top.x + top.w + 20, y)
   }
 
   /* ---------- blokovi ---------- */
@@ -426,54 +352,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = theme.fg
-    ctx.fillText(`page fault · mapping ${view.nextVpn.toString(16)}`, CENTER, y + BH / 2)
-    ctx.font = font(10)
-    ctx.fillStyle = theme.muted
-    ctx.fillText('TLB miss → page table walk', CENTER, y - 10)
-  }
-
-  /** Tabela stranica desno: VPN → PFN, popunjenost i present bit. */
-  function drawPageTable(view) {
-    const x = TABLE_X
-    const w = WORLD_W - x - 8
-    const rowH = 30
-    const y0 = 46
-    // Na niskoj tabli (vrh sveta odsečen) tabela ima manje redova, da ne ode ispod kadra.
-    const fit = Math.floor((WORLD_H - Math.max(0, top) - y0 - 42 - 12) / rowH)
-    const rows = view.pages.slice(-Math.max(1, Math.min(12, fit))).reverse()
-    ctx.fillStyle = alpha(theme.panel, 0.8)
-    ctx.beginPath()
-    ctx.roundRect(x, y0, w, 42 + rows.length * rowH, 6)
-    ctx.fill()
-    ctx.strokeStyle = alpha(theme.line, 0.9)
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    ctx.font = font(11, 600)
-    ctx.fillStyle = theme.fg
-    ctx.fillText('Page table', x + 10, y0 + 14)
-    ctx.font = font(10)
-    ctx.fillStyle = theme.unused
-    ctx.fillText('VPN    PFN', x + 10, y0 + 30)
-
-    rows.forEach((p, i) => {
-      const index = view.pages.length - 1 - i
-      const current = index === view.page
-      const y = y0 + 42 + i * rowH
-      const fill = current ? (view.level % PAGE_BLOCKS) / PAGE_BLOCKS : 1
-      const faulting = current && view.stall > 0
-      ctx.font = font(11)
-      ctx.fillStyle = current ? theme.fg : theme.muted
-      ctx.fillText(p.vpn.toString(16), x + 10, y + 8)
-      ctx.fillStyle = faulting ? theme.danger : current ? theme.unused : theme.accent
-      ctx.fillText(faulting ? 'fault' : current ? '···' : p.pfn.toString(16).padStart(3, '0'), x + 66, y + 8)
-      ctx.fillStyle = alpha(theme.line, 0.9)
-      ctx.fillRect(x + 10, y + 19, w - 20, 3)
-      ctx.fillStyle = current ? alpha(theme.accent, 0.8) : alpha(theme.via, 0.6)
-      ctx.fillRect(x + 10, y + 19, (w - 20) * fill, 3)
-    })
+    ctx.fillText('page fault · nova stranica', CENTER, y + BH / 2)
   }
 
   /* ---------- efekti ---------- */
@@ -627,7 +506,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       ox = (w - WORLD_W * scale) / 2
       oy = h - WORLD_H * scale
       top = -oy / scale
-      if (hexRows.length === 0) makeHex()
     },
 
     /**
@@ -731,7 +609,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       cam = reducedMotion ? target : cam + (target - cam) * Math.min(1, dt * 5)
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawBackground(view.elapsed)
+      drawBackground()
 
       let sx = 0
       let sy = 0
@@ -751,9 +629,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       ctx.translate(0, cam)
       drawPages(view)
       drawSegments()
-      drawRuler(view)
       drawTower(view, dt)
-      drawBrk(view)
       drawStall(view)
       drawCurrent(view)
       drawEffects(dt)
@@ -762,7 +638,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, layout = 
       ctx.save()
       ctx.translate(0, top)
       drawStack(view.elapsed)
-      if (!compact) drawPageTable(view)
       ctx.restore()
       drawDeath(dt)
       ctx.restore()

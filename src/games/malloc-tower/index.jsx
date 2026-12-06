@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sfx } from '../../audio/sfx.js'
-import { COMBO_STEP, comboMultiplier, createEngine } from './engine.js'
+import { COMBO_STEP, PAGE_BLOCKS, comboMultiplier, createEngine } from './engine.js'
 import { createRenderer, layoutFor, readTheme } from './render.js'
 
 const DROP_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'ArrowDown', 'KeyS'])
@@ -30,7 +30,7 @@ export default function MallocTower({ session, product }) {
   const boxRef = useRef(null)
   const canvasRef = useRef(null)
   const dropRef = useRef(() => {})
-  const [hud, setHud] = useState({ width: 256, used: 0, leaked: 0, frag: 0, vpn: 0x5591a, last: null, swap: false })
+  const [hud, setHud] = useState({ width: 256, used: 0, leaked: 0, frag: 0, page: 0, pageFill: 0, last: null, swap: false })
 
   useEffect(() => {
     // Oblik table na početku bira raspored partije (uska tabla na telefonu: kraći hod, viši blokovi).
@@ -120,16 +120,13 @@ export default function MallocTower({ session, product }) {
           case 'page': {
             addScore(event.points)
             const gained = session.getState().addTime(PAGE_TIME)
-            announce(
-              'Page fault',
-              `TLB miss · mapira se stranica ${event.vpn.toString(16)} · +${event.points}${gained ? ` · +${gained} s` : ''}`,
-            )
+            announce('Page fault', `Nova stranica memorije · +${event.points}${gained ? ` · +${gained} s` : ''}`)
             renderer.page(event)
             sfx.play('pagefault')
             break
           }
           case 'swap':
-            popup('swapped out', 'danger', { ...side('left'), variant: 'alloc', sub: 'major page fault · 2x poena' })
+            popup('swapped out', 'danger', { ...side('left'), variant: 'alloc', sub: '2x poena' })
             sfx.play('swapout')
             break
           case 'segfault':
@@ -202,7 +199,7 @@ function StatusBar({ hud }) {
           <span key={`${last.text}${last.detail}`} className="flex min-w-0 animate-pop-in items-center gap-2">
             <span className={last.ok ? 'text-accent' : 'text-danger'}>{last.ok ? '✓' : '✗'}</span>
             <span className={`truncate ${last.ok ? 'text-fg' : 'text-danger'}`}>{last.text}</span>
-            <span className="hidden shrink-0 text-fg-muted sm:inline">{last.detail}</span>
+            {last.detail && <span className="hidden shrink-0 text-fg-muted sm:inline">{last.detail}</span>}
           </span>
         ) : (
           <span className="truncate text-fg-unused">CLion</span>
@@ -218,12 +215,25 @@ function StatusBar({ hud }) {
         <span>
           blok <span className="text-fg">{hud.width} B</span>
         </span>
-        <span className="hidden lg:inline">
-          page <span className="text-fg">{hud.vpn.toString(16)}</span>
-        </span>
-        <span className="hidden rounded-md border border-line px-2 py-0.5 md:inline">-fsanitize=address</span>
+        <PageMeter page={hud.page} fill={hud.pageFill} />
       </span>
     </div>
+  )
+}
+
+/** Stranica: koliko je blokova na njoj; kad se svih 8 popuni, sledeći blok izaziva page fault. */
+function PageMeter({ page, fill }) {
+  return (
+    <span className="flex items-center gap-2" title={`Stranica ${page + 1}: ${fill}/${PAGE_BLOCKS} blokova`}>
+      <span className="hidden sm:inline">
+        stranica <span className="text-fg">{page + 1}</span>
+      </span>
+      <span className="flex gap-0.5">
+        {Array.from({ length: PAGE_BLOCKS }, (_, i) => (
+          <span key={i} className={`h-2.5 w-1.5 rounded-sm ${i < fill ? 'bg-accent' : 'bg-line'}`} />
+        ))}
+      </span>
+    </span>
   )
 }
 

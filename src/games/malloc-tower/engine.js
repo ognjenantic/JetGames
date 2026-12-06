@@ -207,7 +207,7 @@ export function createEngine({ range = RANGE, speedScale = 1, blockH = BLOCK_H }
           stats.swaps++
           learn('swap')
         }
-        lastEvent = { ok: true, text: block.call, detail: `→ ${hex(block.addr)}` }
+        lastEvent = { ok: true, text: block.call, detail: '' }
         events.push({ type: 'perfect', points, combo, x: CENTER, y: block.y, cx: px + w / 2, w, swap: block.swap, grown })
         if (grown) {
           lastEvent = { ok: true, text: `realloc(p, ${Math.round(w)})`, detail: `+${grown} B` }
@@ -277,7 +277,7 @@ export function createEngine({ range = RANGE, speedScale = 1, blockH = BLOCK_H }
         used: stats.bytes,
         leaked: stats.leaked,
         page: pageIndex(),
-        vpn: VPN_BASE + pageIndex(),
+        pageFill: level() % PAGE_BLOCKS, // blokova na trenutnoj stranici; pun red = page fault
         frag: stats.bytes + stats.leaked > 0 ? Math.round((stats.leaked / (stats.bytes + stats.leaked)) * 100) : 0,
         last: lastEvent,
         swap: Boolean(current?.swap),
