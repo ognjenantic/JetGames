@@ -5,12 +5,11 @@
 export const METHODS = [
   { js: 'speedUp', cs: 'SpeedUp' },
   { js: 'addArmor', cs: 'AddArmor' },
-  { js: 'refuel', cs: 'Refuel' },
 ]
 
 export const METHOD_NAMES = METHODS.map((m) => m.js)
 
 const csNames = Object.fromEntries(METHODS.map((m) => [m.js, m.cs]))
 
-/** C# ime metode ili svojstva: 'speedUp' -> 'SpeedUp', 'durability' -> 'Durability'. */
+/** C# ime metode ili svojstva: 'speedUp' -> 'SpeedUp', 'addArmor' -> 'AddArmor'. */
 export const csName = (js) => csNames[js] ?? js.charAt(0).toUpperCase() + js.slice(1)

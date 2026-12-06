@@ -14,16 +14,9 @@ import { ROOT, chainOf, parentOf } from './registry.js'
  * linija pripada (za isticanje izvršenih metoda).
  */
 
-/** Svojstva koja klase smeju da override-uju: JS getter, C# ime, ključ množioca u config-u. */
-export const OVERRIDABLE = [
-  { js: 'durability', cs: 'Durability', key: 'durability' },
-]
-
 export const STAT_NAMES = {
   speed: 'Speed',
   armor: 'Armor',
-  mass: 'Mass',
-  fuel: 'Fuel',
 }
 const I = '    '
 
@@ -47,16 +40,12 @@ const deltaLines = (delta = {}, indent, member) =>
   }))
 
 function rootSource(config, chain) {
-  const { durabilityMass } = config.formulas
   const own = config.vehicles.Vehicle
   const overridden = (prop) => chain.some((type) => overrides(type, prop))
   const lines = [
     { text: 'public class Vehicle' },
     { text: '{' },
     ...Object.entries(STAT_NAMES).map(([key, name]) => ({ text: `${I}public float ${name} = ${csFloat(own.stats[key] ?? 0)};` })),
-    { text: '' },
-    { text: `${I}public virtual float Durability`, gutter: overridden('durability') ? 'overridden' : null, member: 'Durability' },
-    { text: `${I}${I}=> Armor + Mass * ${csFloat(durabilityMass)};`, member: 'Durability' },
   ]
   for (const method of METHOD_NAMES) {
     const member = csName(method)
@@ -84,14 +73,6 @@ function derivedSource(type, config) {
     ...deltaLines(own.stats, `${I}${I}`),
     { text: `${I}}` },
   )
-  for (const { js, cs, key } of OVERRIDABLE) {
-    if (!overrides(type, js)) continue
-    lines.push(
-      { text: '' },
-      { text: `${I}public override float ${cs}`, gutter: 'override', member: cs },
-      { text: `${I}${I}=> base.${cs} * ${csFloat(own[key] ?? 1)};`, member: cs },
-    )
-  }
   for (const method of METHOD_NAMES) {
     if (!overrides(type, method)) continue
     const member = csName(method)
@@ -118,14 +99,11 @@ export function classSource(type, vehicle) {
 
 const round = (value) => Math.round(value * 10) / 10
 
-/** Statistike koje panel prikazuje (osnovne + izvedena svojstva). */
+/** Statistike koje panel prikazuje. */
 export function statsOf(vehicle) {
   return {
     speed: round(vehicle.speed),
     armor: round(vehicle.armor),
-    mass: round(vehicle.mass),
-    fuel: round(vehicle.fuel),
-    durability: round(vehicle.durability),
   }
 }
 

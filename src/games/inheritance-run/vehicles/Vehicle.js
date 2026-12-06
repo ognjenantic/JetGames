@@ -1,7 +1,7 @@
 /*
  * Koren hijerarhije vozila. Ovo je prava hijerarhija klasa: izvedene klase koriste
  * `extends`, konstruktor poziva `super()` (u C# prikazu `: base()`), a override
- * metode ili svojstva zove `super.x()` (u C# prikazu `base.X()`). Statistike i
+ * metode zove `super.x()` (u C# prikazu `base.X()`). Statistike i
  * ponašanje dolaze iz lanca klasa, ne iz velikog switch-a.
  *
  * Statički podaci klase (nasleđuju se kao i sve statičko u JS-u):
@@ -9,7 +9,7 @@
  *   sealed  klasa je zapečaćena, iz nje se ne može izvoditi
  *   look    kako se vozilo crta (render/vehicleArt.js); izvedena klasa menja samo deo
  *
- * Metode (speedUp, addArmor, refuel) su "virtual": poziv ide kroz JS prototipove, pa se izvršava
+ * Metode (speedUp, addArmor) su "virtual": poziv ide kroz JS prototipove, pa se izvršava
  * override najizvedenije klase. Svaka implementacija je umotana u `frame()`, koji beleži
  * okvire poziva (kao Frames u debuggeru), pa code panel prikazuje ono što se stvarno izvršilo.
  * Konvencija za override: prvo base poziv(i), pa `this.own(Klasa, 'metoda')` (pomak iz config-a).
@@ -59,9 +59,8 @@ export class Vehicle {
     return this.constructor
   }
 
-  /** Statistika ograničena odozdo (config.minStats). */
   stat(key) {
-    return Math.max(this.config.minStats[key] ?? -Infinity, this.stats[key] ?? 0)
+    return this.stats[key] ?? 0
   }
 
   get speed() {
@@ -69,18 +68,6 @@ export class Vehicle {
   }
   get armor() {
     return this.stat('armor')
-  }
-  get mass() {
-    return this.stat('mass')
-  }
-  get fuel() {
-    return this.stat('fuel')
-  }
-
-  /** virtual: koliko udaraca vozilo izdrži kroz prepreke. Teško i oklopljeno izdrži više. */
-  get durability() {
-    const { durabilityMass } = this.config.formulas
-    return this.armor + this.mass * durabilityMass
   }
 
   /* ---------- pozivi metoda ---------- */
@@ -132,9 +119,6 @@ export class Vehicle {
   }
   addArmor() {
     this.frame(Vehicle, 'addArmor', () => this.own(Vehicle, 'addArmor'))
-  }
-  refuel() {
-    this.frame(Vehicle, 'refuel', () => this.own(Vehicle, 'refuel'))
   }
 
   /** Klasa je `sealed` (list stabla): iz nje se više ne izvodi. */

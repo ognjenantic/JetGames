@@ -16,9 +16,6 @@ import { CODE_COLORS, tokenize } from '../render/syntax.js'
 const STAT_ROWS = [
   { key: 'speed', label: 'Speed' },
   { key: 'armor', label: 'Armor' },
-  { key: 'mass', label: 'Mass' },
-  { key: 'fuel', label: 'Fuel' },
-  { key: 'durability', label: 'Durability', derived: true },
 ]
 
 export default function CodePanel({ info, maxStats, stamp }) {

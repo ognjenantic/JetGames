@@ -3,7 +3,6 @@ import { ROOT, createVehicle, tierOf, validateRegistry } from '../vehicles/regis
 import { steer } from './drive.js'
 import { createGatePhase } from './gatePhase.js'
 import { createObstaclePhase } from './obstaclePhase.js'
-import { propertyFrames } from './phaseManager.js'
 
 /*
  * RunController: vodi jednu vožnju kroz faze. Prvo faza kapija (gatePhase.js:
@@ -19,8 +18,8 @@ import { propertyFrames } from './phaseManager.js'
  *   { type: 'gate', row, gate }           prolazak kroz kapiju
  *   { type: 'evolve', from, to, tier }    vozilo je postalo izvedena klasa
  *   { type: 'call', gate, frames }        pozvana metoda (frames: okviri izvršenih implementacija)
- *   { type: 'course', frames, hp, length }   početak staze (frames: čitanje vehicle.Durability)
- *   + događaji staze (dodge, smash, blocked, pickup, wreck, course-clear)
+ *   { type: 'course', hp }                   početak beskonačne staze (HP = Armor)
+ *   + događaji staze (dodge, smash, blocked, pickup, wreck)
  *   { type: 'done', reason }              vožnja je gotova ('completed' ili 'failed')
  */
 export function createRunController(config) {
@@ -35,7 +34,7 @@ export function createRunController(config) {
     x: 0, // stvarni bočni položaj, sustiže traku
     vx: 0, // bočna brzina (za naginjanje vozila)
     y: 0, // visina vozila iznad tla (crtanje; vozilo je uvek na tlu)
-    speed: Math.max(config.run.minSpeed, vehicle.speed),
+    speed: vehicle.speed,
     changedAt: -10, // kada je vozilo poslednji put promenilo klasu (za animaciju)
   }
   const gates = createGatePhase(state, config)
@@ -43,7 +42,7 @@ export function createRunController(config) {
   let done = false
 
   /** Kraj vožnje po događaju staze. */
-  const DONE = { 'course-clear': 'completed', wreck: 'failed' }
+  const DONE = { wreck: 'failed' }
 
   return {
     steer(dir) {
@@ -54,7 +53,7 @@ export function createRunController(config) {
     update(dt) {
       state.elapsed += dt
       if (done) {
-        // Posle kraja vozilo i dalje ide (kroz cilj, ili se uništeno zaustavlja), bez događaja.
+        // Posle kraja uništeno vozilo se zaustavlja, bez događaja.
         final?.update(dt)
         return []
       }
@@ -62,8 +61,7 @@ export function createRunController(config) {
         const events = gates.update(dt)
         if (events.some((e) => e.type === 'gates-done')) {
           final = createObstaclePhase(state, config)
-          const { hp, length } = final.view()
-          events.push({ type: 'course', frames: propertyFrames(state.vehicle, 'durability'), hp, length })
+          events.push({ type: 'course', hp: final.view().hp })
         }
         return events
       }

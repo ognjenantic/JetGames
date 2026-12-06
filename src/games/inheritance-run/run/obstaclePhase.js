@@ -1,27 +1,38 @@
 import { currentLane, drive } from './drive.js'
 
 /*
- * Staza sa preprekama (posle kapija). Zidovi od kocki (C# izuzeci) stoje preko staze,
- * ali zid najčešće ima rupu (1–2 kocke od 3 trake), pa se izbegava skretanjem. U rupi
- * ponekad stoji pickup: `GC.Collect()` vraća HP, `try { }` je štit koji uhvati sledeći
- * izuzetak. Zid pređen bez udarca je čist prolaz: gradi combo (množilac na svaka
- * config.final.course.streakStep), udarac odnosi HP po vrsti izuzetka, uspori vozilo i
- * prekida combo. Zidovi su sve gušći, a vožnja sve brža do cilja. HP je baseHp +
- * Durability (virtual svojstvo, neke klase ga override-uju), a dužina staze raste sa Fuel-om.
+ * Beskonačna staza sa preprekama (posle kapija). Traje dok ne istekne vreme partije
+ * ili HP padne na nulu. Zidovi od kocki (C# izuzeci) stoje preko staze, a slobodna
+ * traka u zidu je rupa: zid pređen kroz rupu je čist prolaz i gradi combo (množilac na
+ * svaka config.final.course.streakStep), udarac odnosi HP po vrsti izuzetka, uspori
+ * vozilo i prekida combo. Zid od tri kocke nema rupu, pa se bira najslabija kocka.
+ *
+ * Zidovi se prave unapred, malo ispred vozila. Sa pređenim putem (do `ramp` metara)
+ * razmak zidova se smanjuje, a zidova bez rupe je sve više; brzina raste i dalje.
+ *
+ * U rupi ponekad stoji power-up (config.final.course.pickups):
+ *   heal    GC.Collect()     vraća HP (do punog)
+ *   shield  try { }          sledeći izuzetak se hvata bez štete
+ *   double  Parallel.For()   duplo poena za čiste prolaze, `time` sekundi
+ *   slow    Thread.Sleep()   vožnja usporena na `factor`, `time` sekundi
+ *
+ * HP je Armor vozila (iz klase i pozvanih metoda).
  *
  * Stavka staze je { id, wall, z, lane, kind: 'cube' | 'pickup', type | pickup, resolved }.
  *
  * Događaji:
- *   { type: 'dodge', streak, multiplier, up }     čist prolaz kroz zid (up: množilac je porastao)
- *   { type: 'smash', obstacle, damage, hp, lost } udarac u kocku (lost: prekinut combo)
- *   { type: 'blocked', obstacle }                 štit je uhvatio izuzetak (bez štete)
- *   { type: 'pickup', obstacle, pickup, hp }      pokupljen pickup
- *   { type: 'wreck', progress }                   HP je pao na nulu
- *   { type: 'course-clear', hp, maxHp }           kraj staze
+ *   { type: 'dodge', streak, multiplier, up, speed, double }   čist prolaz (up: množilac je porastao)
+ *   { type: 'smash', obstacle, damage, hp, lost }               udarac u kocku (lost: prekinut combo)
+ *   { type: 'blocked', obstacle }                               štit je uhvatio izuzetak (bez štete)
+ *   { type: 'pickup', obstacle, pickup, hp }                    pokupljen power-up
+ *   { type: 'wreck', distance }                                 HP je pao na nulu
  */
 
+const AHEAD = 190 // koliko daleko ispred vozila zidovi već postoje
+const BEHIND = 12 // stavke iza vozila se brišu
+
 const lerp = (a, b, t) => a + (b - a) * t
-const round1 = (value) => Math.round(value * 10) / 10
+const clamp01 = (v) => Math.min(1, Math.max(0, v))
 
 function pick(items, weightOf = (item) => item.weight) {
   const total = items.reduce((sum, item) => sum + weightOf(item), 0)
@@ -42,66 +53,77 @@ function shuffle(list) {
   return copy
 }
 
-/** Zidovi od start do end: razmak i broj kocki rastu kroz stazu, rupa ponekad ima pickup. */
-function createCourse(start, end, config) {
-  const C = config.final.course
-  const items = []
-  let id = 0
-  let wall = 0
-  for (let z = start; z < end - C.spacing.end / 2; wall++) {
-    const t = (z - start) / (end - start)
-    const weights = C.cubes.start.map((w, i) => lerp(w, C.cubes.end[i], t))
-    if (wall < C.safeWalls) weights[2] = 0
-    const count = 1 + pick([0, 1, 2], (i) => weights[i])
-    const lanes = shuffle(config.lanes)
-    for (const lane of lanes.slice(0, count)) {
-      items.push({ id: id++, wall, z, lane, kind: 'cube', type: pick(C.types), resolved: null })
-    }
-    const free = lanes.slice(count)
-    if (free.length > 0 && Math.random() < C.pickupChance) {
-      items.push({ id: id++, wall, z, lane: free[0], kind: 'pickup', pickup: pick(C.pickups), resolved: null })
-    }
-    z += lerp(C.spacing.start, C.spacing.end, t)
-  }
-  return items
-}
-
 export function createObstaclePhase(state, config) {
   const C = config.final.course
-  const vehicle = state.vehicle
   const start = state.distance + C.approach
-  const length = Math.min(C.maxLength, C.base + vehicle.fuel * C.perFuel)
-  const end = start + length
-  const obstacles = createCourse(start, end, config)
-  const maxHp = round1(C.baseHp + vehicle.durability)
+  const maxHp = Math.round(state.vehicle.armor)
+  const obstacles = []
 
   let hp = maxHp
-  let mode = 'drive' // 'drive' → 'wrecked' | 'clear'
-  let wall = 0 // sledeći zid
+  let mode = 'drive' // 'drive' → 'wrecked'
+  let nextZ = start // gde dolazi sledeći napravljen zid
+  let built = 0 // broj napravljenih zidova
+  let wall = 0 // sledeći zid do kog vozilo stiže
+  let nextId = 0
   let streak = 0
   let shield = false
-  const stats = { smashed: 0, dodged: 0, blocked: 0, maxStreak: 0, walls: 0 }
+  const timers = { double: 0, slow: 0 } // preostale sekunde efekata koji traju
+  const stats = { walls: 0, dodged: 0, smashed: 0, blocked: 0, maxStreak: 0, maxSpeed: 0 }
   const pickups = {}
   const damageBy = {}
 
-  const progress = () => Math.max(0, Math.min(1, (state.distance - start) / length))
+  /** Koliko je staza otežana: 0 na početku, 1 posle `ramp` metara. */
+  const hardness = (z) => clamp01((z - start) / C.ramp)
   const multiplier = (n) => Math.min(C.streakMax, 1 + 0.5 * Math.floor(n / C.streakStep))
+  const pickupById = Object.fromEntries(C.pickups.map((p) => [p.id, p]))
 
-  /** Vozilo je stiglo do zida: šta je u njegovoj traci (kocka, pickup ili ništa). */
+  /** Pravi zidove dok ne pokriju AHEAD metara ispred vozila. */
+  function buildAhead() {
+    while (nextZ < state.distance + AHEAD) {
+      const t = hardness(nextZ)
+      const weights = C.cubes.start.map((w, i) => lerp(w, C.cubes.end[i], t))
+      if (built < C.safeWalls) weights[2] = 0
+      const count = 1 + pick([0, 1, 2], (i) => weights[i])
+      const lanes = shuffle(config.lanes)
+      for (const lane of lanes.slice(0, count)) {
+        obstacles.push({ id: nextId++, wall: built, z: nextZ, lane, kind: 'cube', type: pick(C.types), resolved: null })
+      }
+      const free = lanes.slice(count)
+      if (free.length > 0 && Math.random() < C.pickupChance) {
+        obstacles.push({ id: nextId++, wall: built, z: nextZ, lane: free[0], kind: 'pickup', pickup: pick(C.pickups), resolved: null })
+      }
+      built++
+      nextZ += lerp(C.spacing.start, C.spacing.end, t)
+    }
+  }
+  buildAhead()
+
+  /** Ciljna brzina staze: brzina vozila + ubrzanje po pređenom putu, usporeno uz Thread.Sleep(). */
+  function speedBonus() {
+    const base = Math.min(config.run.maxSpeed, state.vehicle.speed + C.speedRamp * Math.max(0, state.distance - start) / C.ramp)
+    const slow = timers.slow > 0 ? pickupById.slow.factor : 1
+    return base * slow - state.vehicle.speed
+  }
+
+  function take(item, events) {
+    const p = item.pickup
+    item.resolved = 'picked'
+    pickups[p.id] = (pickups[p.id] ?? 0) + 1
+    if (p.hp) hp = Math.min(maxHp, hp + p.hp)
+    if (p.id === 'shield') shield = true
+    if (p.time) timers[p.id] = p.time
+    events.push({ type: 'pickup', obstacle: item, pickup: p, hp })
+  }
+
+  /** Vozilo je stiglo do zida: šta je u njegovoj traci (kocka, power-up ili ništa). */
   function passWall(items, lane, events) {
     stats.walls++
     let clean = true
     for (const item of items) {
       if (item.lane !== lane) {
         item.resolved = 'passed'
-        continue
-      }
-      if (item.kind === 'pickup') {
-        item.resolved = 'picked'
-        pickups[item.pickup.id] = (pickups[item.pickup.id] ?? 0) + 1
-        if (item.pickup.hp) hp = Math.min(maxHp, round1(hp + item.pickup.hp))
-        if (item.pickup.id === 'shield') shield = true
-        events.push({ type: 'pickup', obstacle: item, pickup: item.pickup, hp })
+      } else if (item.kind === 'pickup') {
+        take(item, events)
       } else if (shield) {
         shield = false
         item.resolved = 'blocked'
@@ -111,7 +133,7 @@ export function createObstaclePhase(state, config) {
         clean = false
         item.resolved = 'smashed'
         stats.smashed++
-        hp = Math.max(0, round1(hp - item.type.damage))
+        hp = Math.max(0, hp - item.type.damage)
         state.speed *= 1 - C.knock
         damageBy[item.type.id] = (damageBy[item.type.id] ?? 0) + 1
         events.push({ type: 'smash', obstacle: item, damage: item.type.damage, hp, lost: streak })
@@ -122,7 +144,14 @@ export function createObstaclePhase(state, config) {
       streak++
       stats.dodged++
       stats.maxStreak = Math.max(stats.maxStreak, streak)
-      events.push({ type: 'dodge', streak, multiplier: multiplier(streak), up: multiplier(streak) > before })
+      events.push({
+        type: 'dodge',
+        streak,
+        multiplier: multiplier(streak),
+        up: multiplier(streak) > before,
+        speed: state.speed,
+        double: timers.double > 0,
+      })
     } else {
       streak = 0
     }
@@ -139,8 +168,9 @@ export function createObstaclePhase(state, config) {
         state.distance += state.speed * dt
         return events
       }
-      drive(state, dt, config, C.speedRamp * progress())
-      if (mode !== 'drive') return events
+      for (const key of Object.keys(timers)) timers[key] = Math.max(0, timers[key] - dt)
+      drive(state, dt, config, speedBonus())
+      stats.maxSpeed = Math.max(stats.maxSpeed, state.speed)
 
       const lane = currentLane(state, config)
       while (true) {
@@ -150,14 +180,13 @@ export function createObstaclePhase(state, config) {
         passWall(items, lane, events)
         if (hp <= 0) {
           mode = 'wrecked'
-          events.push({ type: 'wreck', progress: progress() })
+          events.push({ type: 'wreck', distance: Math.round(state.distance - start) })
           return events
         }
       }
-      if (state.distance >= end) {
-        mode = 'clear'
-        events.push({ type: 'course-clear', hp, maxHp })
-      }
+      // Stari zidovi iza vozila se brišu, novi se prave ispred.
+      while (obstacles.length && obstacles[0].z < state.distance - BEHIND) obstacles.shift()
+      buildAhead()
       return events
     },
 
@@ -167,12 +196,13 @@ export function createObstaclePhase(state, config) {
         mode,
         obstacles,
         start,
-        end,
         hp,
         maxHp,
-        length,
-        progress: progress(),
+        meters: Math.max(0, Math.round(state.distance - start)),
+        speed: state.speed,
         shield,
+        double: timers.double,
+        slow: timers.slow,
         streak,
         multiplier: multiplier(streak),
       }
@@ -181,14 +211,13 @@ export function createObstaclePhase(state, config) {
     summary() {
       return {
         ...stats,
+        maxSpeed: Math.round(stats.maxSpeed),
         hp,
         maxHp,
+        meters: Math.max(0, Math.round(state.distance - start)),
         pickups: { ...pickups },
         damageBy: { ...damageBy },
-        length: Math.round(length),
-        progress: Math.round(progress() * 100),
         wrecked: mode === 'wrecked',
-        cleared: mode === 'clear',
       }
     },
   }

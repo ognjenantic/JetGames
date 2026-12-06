@@ -14,7 +14,7 @@ import { childrenOf, createVehicle } from '../vehicles/registry.js'
  * tada završava kapije). Redosled kapija po trakama je uvek nasumičan, da bi igrač morao da čita.
  */
 
-const STAT_LABEL = { speed: 'Speed', armor: 'Armor', mass: 'Mass', fuel: 'Fuel' }
+const STAT_LABEL = { speed: 'Speed', armor: 'Armor' }
 
 function shuffle(list) {
   const copy = [...list]

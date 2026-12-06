@@ -112,7 +112,7 @@ export const GAMES = {
   'inheritance-run': {
     id: 'inheritance-run',
     rules:
-      'Vozilo samo juri napred. Prvo skretanjem biraš kapije: svaka gradi klasu tvog vozila u C# kodu. Zatim dolaze zidovi izuzetaka: skreni u rupu da ih izbegneš (combo), a udarac odnosi HP. Stigni do cilja.',
+      'Vozilo samo juri napred. Prvo kapijama gradiš klasu u C# kodu: Speed donosi više poena, Armor više HP-a. Zatim beskonačna staza: skreni u rupu u zidu izuzetaka (combo), kupi power-upove i izdrži što duže.',
     controls: [
       { keys: ['←', '→'], label: 'Promena trake (ili A / D)' },
       { keys: ['Klik'], label: 'Klik levo / desno na tabli' },

@@ -1,6 +1,6 @@
 /*
- * Vožnja zajednička za sve faze: kretanje napred brzinom vozila (u granicama
- * config.run.minSpeed / maxSpeed) i bočno sustizanje ciljne trake (config.run.handling).
+ * Vožnja zajednička za sve faze: kretanje napred brzinom vozila (najviše
+ * config.run.maxSpeed) i bočno sustizanje ciljne trake (config.run.handling).
  *
  * `state` je deljeno stanje vožnje iz runController-a:
  *   { vehicle, distance, elapsed, lane, x, vx, y, speed, changedAt }
@@ -30,11 +30,11 @@ export function strafe(state, dt, config) {
 
 /**
  * Jedan korak vožnje po tlu: brzina sustiže brzinu vozila, pa napred i bočno.
- * `bonus` se dodaje na ograničenu brzinu (staza sa preprekama sve brža).
+ * `bonus` se dodaje na brzinu vozila (staza sa preprekama sve brža, ili usporena).
  */
 export function drive(state, dt, config, bonus = 0) {
-  const { minSpeed, maxSpeed, accel } = config.run
-  const target = Math.min(maxSpeed, Math.max(minSpeed, state.vehicle.speed)) + bonus
+  const { maxSpeed, accel } = config.run
+  const target = Math.min(maxSpeed, state.vehicle.speed + bonus)
   state.speed += (target - state.speed) * Math.min(1, dt * accel)
   state.distance += state.speed * dt
   strafe(state, dt, config)

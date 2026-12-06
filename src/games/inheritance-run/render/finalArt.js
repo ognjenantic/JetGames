@@ -64,10 +64,12 @@ export function drawCube(ctx, P, obstacle, z, theme, { target = 0, fade = 1 } = 
 }
 
 /**
- * Pickup u rupi zida: lebdeća kugla koja se okreće i poskakuje, iznad nje kod
- * (`GC.Collect()`, `try { }`) i efekat. Boja: lečenje tirkizna (metoda), štit plava (ključna reč).
+ * Power-up u rupi zida: lebdeća kugla koja se okreće i poskakuje, iznad nje kod
+ * (`GC.Collect()`, `try { }`, `Parallel.For()`, `Thread.Sleep()`) i efekat. Boje iz C# teme:
+ * lečenje tirkizna (metoda), štit plava (ključna reč), 2x roze (broj), usporenje (string).
  */
-export const pickupColor = (pickup) => (pickup.id === 'shield' ? CODE_COLORS.keyword : CODE_COLORS.method)
+const PICKUP_COLORS = { heal: CODE_COLORS.method, shield: CODE_COLORS.keyword, double: CODE_COLORS.number, slow: CODE_COLORS.string }
+export const pickupColor = (pickup) => PICKUP_COLORS[pickup.id] ?? CODE_COLORS.method
 
 export function drawPickup(ctx, P, obstacle, z, { elapsed = 0, fade = 1, glow = true } = {}) {
   const color = pickupColor(obstacle.pickup)
@@ -120,15 +122,15 @@ function roundRect(ctx, x, y, w, h, r) {
 /** Visina HUD-a staze (px), da pregled na nebu (telefon uspravno) stane ispod njega. */
 export const hudHeight = (width) => {
   const scale = hudScale(width)
-  return 14 * scale * 1.4 + 18 * scale * 4
+  return 14 * scale * 1.4 + 18 * scale * 6 // naslov + 5 redova
 }
 const hudScale = (width) => Math.max(0.75, Math.min(1.2, width / 900))
 
 /**
- * HUD staze gore levo na tabli, kao mali Debug "Watches" panel: HP traka, napredak
- * staze i čisti prolazi zaredom (ili aktivan `try { }` štit).
+ * HUD staze gore levo na tabli, kao mali Debug "Watches" panel: HP traka, pređeni put,
+ * brzina (i množilac poena od brzine), čisti prolazi zaredom i aktivni power-upovi.
  */
-export function drawFinalHud(ctx, view, theme, width) {
+export function drawFinalHud(ctx, view, theme, width, refSpeed) {
   const final = view.final
   if (!final) return
   const scale = hudScale(width)
@@ -154,11 +156,11 @@ export function drawFinalHud(ctx, view, theme, width) {
   let ty = y + pad * 0.7 + lineH / 2
   ctx.fillText('vehicle.Run()', x + pad, ty)
 
-  const row = (label, value, color = theme.fg) => {
+  const row = (label, value, color = theme.fg, labelColor = theme.muted) => {
     ty += lineH
     ctx.font = `${Math.round(12 * scale)}px ${MONO}`
     ctx.textAlign = 'left'
-    ctx.fillStyle = theme.muted
+    ctx.fillStyle = labelColor
     ctx.fillText(label, x + pad, ty)
     ctx.textAlign = 'right'
     ctx.fillStyle = color
@@ -171,7 +173,7 @@ export function drawFinalHud(ctx, view, theme, width) {
   ctx.fillStyle = theme.muted
   ctx.fillText('HP', x + pad, ty)
   const barX = x + pad + 30 * scale
-  const barW = w - pad * 2 - 30 * scale - 78 * scale
+  const barW = w - pad * 2 - 30 * scale - 62 * scale
   const share = clamp01(final.hp / final.maxHp)
   roundRect(ctx, barX, ty - 3 * scale, barW, 6 * scale, 3 * scale)
   ctx.fillStyle = alpha(theme.fg, 0.12)
@@ -182,8 +184,31 @@ export function drawFinalHud(ctx, view, theme, width) {
   ctx.textAlign = 'right'
   ctx.fillStyle = share > 0.35 ? theme.fg : theme.danger
   ctx.fillText(`${final.hp}/${final.maxHp}`, x + w - pad, ty)
-  row('progress', `${Math.round(final.progress * 100)}%`, theme.accent)
-  if (final.shield) row('try { }', 'aktivan', CODE_COLORS.keyword)
-  else row('clean', final.streak > 0 ? `${final.streak} · x${final.multiplier}` : '—', final.streak > 0 ? theme.via : theme.muted)
+
+  row('distance', `${final.meters} m`, theme.accent)
+  row('speed', `${Math.round(final.speed)} · x${(Math.round((final.speed / refSpeed) * 10) / 10).toFixed(1)}`)
+  row('clean', final.streak > 0 ? `${final.streak} · x${final.multiplier}` : '—', final.streak > 0 ? theme.via : theme.muted)
+  // Aktivni power-upovi u jednom redu (najviše dva sa vremenom i štit).
+  const active = [
+    final.shield && { text: 'try', color: PICKUP_COLORS.shield },
+    final.double > 0 && { text: `2x ${Math.ceil(final.double)}s`, color: PICKUP_COLORS.double },
+    final.slow > 0 && { text: `sleep ${Math.ceil(final.slow)}s`, color: PICKUP_COLORS.slow },
+  ].filter(Boolean)
+  ty += lineH
+  ctx.font = `${Math.round(12 * scale)}px ${MONO}`
+  ctx.textAlign = 'left'
+  ctx.fillStyle = theme.muted
+  ctx.fillText('power', x + pad, ty)
+  ctx.textAlign = 'right'
+  if (active.length === 0) {
+    ctx.fillText('—', x + w - pad, ty)
+  } else {
+    let right = x + w - pad
+    for (const item of [...active].reverse()) {
+      ctx.fillStyle = item.color
+      ctx.fillText(item.text, right, ty)
+      right -= ctx.measureText(item.text).width + 8 * scale
+    }
+  }
   ctx.restore()
 }

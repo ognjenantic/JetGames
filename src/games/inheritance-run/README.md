@@ -3,26 +3,27 @@
 Vozilo samo juri napred. Igrač skretanjem (←/→, A/D, swipe, tap) bira traku.
 Prvo do 3 reda kapija (`config.track.rows`): C# odluke koje grade klasu vozila
 (nasleđivanje; slobodne trake, kad klasa ima manje od tri deteta, su pozivi metoda).
-Kad je klasa list stabla (sealed), kapije se završe ranije. Zatim staza sa zidovima
-3D kocki (C# izuzeci) koji imaju rupe: skretanjem u rupu zid se izbegava (combo
-„Clean“), udarac odnosi HP. U rupi ponekad stoji pickup: `GC.Collect()` (+HP) ili
-`try { }` (štit za jedan izuzetak). Zidovi su sve gušći i vožnja sve brža do cilja.
+Kad je klasa list stabla (sealed), kapije se završe ranije. Zatim beskonačna staza sa
+zidovima 3D kocki (C# izuzeci), do isteka vremena ili HP-a: skretanjem u rupu zid se
+izbegava (combo „Clean“), udarac odnosi HP. U rupi ponekad stoji power-up: `GC.Collect()`
+(+HP), `try { }` (štit za jedan izuzetak), `Parallel.For()` (2x poeni) ili `Thread.Sleep()`
+(usporenje). Sa pređenim putem zidovi su sve gušći, češće bez rupe, a vožnja sve brža.
 
-Statistike su četiri (Speed, Armor, Mass, Fuel), plus izvedena Durability (HP na stazi =
-`baseHp` + Durability; Fuel produžava stazu). Metode su tri (SpeedUp, AddArmor, Refuel).
+Statistike su dve: Speed (brzina vožnje i množilac poena po čistom prolazu; brže je i teže)
+i Armor (HP na stazi). Pomaci klasa i metoda su samo pozitivni. Metode su dve (SpeedUp, AddArmor).
 
 ## Struktura
 
 | Fajl | Šta radi |
 | --- | --- |
-| `config.js` | **Svi brojevi**: statistike i pomaci klasa, formula, broj redova, staza (`final.course`), skor |
-| `vehicles/Vehicle.js` | Koren hijerarhije: statistike, `durability` (virtual), virtual metode, beleženje okvira poziva |
+| `config.js` | **Svi brojevi**: statistike i pomaci klasa, broj redova, staza (`final.course`), skor |
+| `vehicles/Vehicle.js` | Koren hijerarhije: statistike, virtual metode, beleženje okvira poziva |
 | `vehicles/types/*.js` | Izvedene klase (prava JS hijerarhija sa `extends` / `super`) |
 | `vehicles/registry.js` | Spisak klasa, roditelj/deca iz lanca prototipova, fabrika `createVehicle`, `validateRegistry` |
 | `vehicles/methods.js` | Metode koje kapije mogu da pozovu (JS ime i C# ime) |
 | `vehicles/codegen.js` | C# prikaz klase za code panel (iz registra, config-a i refleksije) |
 | `gates/rowGenerator.js` | Red kapija: deca trenutne klase, slobodne trake su metode |
-| `run/` | `runController` (faze), `drive` (vožnja), `gatePhase`, `obstaclePhase` (staza), `phaseManager` (okviri čitanja svojstva), `input` |
+| `run/` | `runController` (faze), `drive` (vožnja), `gatePhase`, `obstaclePhase` (beskonačna staza), `input` |
 | `scoring/score.js` | Formula skora i knjiga poena (pregled na ekranu rezultata) |
 | `render/` | Canvas: staza, kapije i kamera (`renderer`), 3D tela (`solid`), glatko skaliran tekst (`text`), vozila (`vehicleArt`), kocke, pickup-ovi i HUD staze (`finalArt`), boje C# koda (`syntax`) |
 | `ui/CodePanel.jsx` | Code panel: fajlovi lanca, istaknute izvršene linije, Frames, Variables |
@@ -50,16 +51,11 @@ Primer: `Scooter : Bike`.
      }
 
      // Opciono: override metode. Konvencija: base poziv(i), pa sopstveni pomak.
-     refuel() {
-       this.frame(Scooter, 'refuel', () => {
-         super.refuel() // izostavi za override bez base poziva, ponovi za dva poziva
-         this.own(Scooter, 'refuel')
+     addArmor() {
+       this.frame(Scooter, 'addArmor', () => {
+         super.addArmor() // izostavi za override bez base poziva, ponovi za dva poziva
+         this.own(Scooter, 'addArmor')
        })
-     }
-
-     // Opciono: override svojstva (množilac iz config-a).
-     get durability() {
-       return super.durability * this.config.vehicles.Scooter.durability
      }
    }
    ```
@@ -70,15 +66,15 @@ Primer: `Scooter : Bike`.
 3. **Config**: unos u `config.vehicles`:
 
    ```js
-   Scooter: { stats: { speed: -2, mass: -0.3, fuel: 3 }, durability: 1.1, methods: { refuel: { fuel: 2 } } },
+   Scooter: { stats: { speed: 2, armor: 1 }, methods: { addArmor: { armor: 2 } } },
    ```
 
-   `stats` je pomak koji dodaje konstruktor. `durability` je množilac za override
-   svojstva. `methods` ima po jedan pomak za svaku metodu koju klasa override-uje.
+   `stats` je pomak koji dodaje konstruktor (samo pozitivan: klasa se razlikuje po tome šta
+   dobija, ne po kazni). `methods` ima po jedan pomak za svaku metodu koju klasa override-uje.
 
 To je sve. Kapija `: Scooter` se sama pojavljuje u redu nasleđivanja kada je vozilo `Bike`.
-Code panel sam pravi `Scooter.cs` sa konstruktorom i override-ima, a kapija `Refuel()` (slobodna
-traka) tada izvršava `Scooter.Refuel → Bike.Refuel → Vehicle.Refuel`. U dev modu `validateRegistry` javlja grešku
+Code panel sam pravi `Scooter.cs` sa konstruktorom i override-ima, a kapija `AddArmor()` (slobodna
+traka) tada izvršava `Scooter.AddArmor → Vehicle.AddArmor`. U dev modu `validateRegistry` javlja grešku
 ako fali unos u config-u, ako roditelj nije registrovan ili je `sealed`, ili ako override
 metode nema pomak.
 
@@ -94,16 +90,16 @@ kamera vidi zadnju stranu, krov i malo boka. Dodaci za crtanje u `render/vehicle
 1. `vehicles/methods.js`: dodaj `{ js: 'drift', cs: 'Drift' }` u `METHODS`.
 2. `vehicles/Vehicle.js`: virtual metoda po istom obrascu kao ostale:
    `drift() { this.frame(Vehicle, 'drift', () => this.own(Vehicle, 'drift')) }`.
-3. `config.vehicles.Vehicle.methods`: pomak, npr. `drift: { armor: 1, speed: -1 }`.
+3. `config.vehicles.Vehicle.methods`: pomak, npr. `drift: { speed: 1, armor: 1 }`.
 
-Slobodne trake je odmah nude, a code panel je prikazuje u `Vehicle.cs`. Metoda treba da
-menja statistiku koja na stazi nešto znači (Speed, Armor/Mass preko Durability-ja, Fuel).
+Slobodne trake je odmah nude, a code panel je prikazuje u `Vehicle.cs`.
 
-## Nova vrsta izuzetka ili pickup-a
+## Nova vrsta izuzetka ili power-upa
 
 `config.final.course.types` (ime, šteta, težina) i `config.final.course.pickups` (id, kod, opis,
-težina). Novi pickup dobija efekat u `passWall` u `run/obstaclePhase.js` i boju u `pickupColor`
-(`render/finalArt.js`).
+težina, `time` za efekte koji traju). Novi power-up dobija efekat u `take` u
+`run/obstaclePhase.js` (efekat koji traje: tajmer u `timers`), boju u `PICKUP_COLORS` i red u
+HUD-u (`render/finalArt.js`).
 
 ## Skor
 

@@ -41,11 +41,6 @@ export class MonsterTruck extends Truck {
     this.modify(config.vehicles.MonsterTruck.stats)
   }
 
-  /** Ogromni točkovi i opruge: preko izuzetaka prelazi lakše od običnog kamiona. */
-  get durability() {
-    return super.durability * this.config.vehicles.MonsterTruck.durability
-  }
-
   /** V8 motor: ubrzava kao da nije kamion. */
   speedUp() {
     this.frame(MonsterTruck, 'speedUp', () => {
@@ -65,15 +60,10 @@ export class Tanker extends Truck {
     this.modify(config.vehicles.Tanker.stats)
   }
 
-  /** Cisterna od debelog čelika: najizdržljivije vozilo u igri. */
-  get durability() {
-    return super.durability * this.config.vehicles.Tanker.durability
-  }
-
-  /** Bez base: puni celu cisternu (zamenjuje ponašanje). */
-  refuel() {
-    this.frame(Tanker, 'refuel', () => {
-      this.own(Tanker, 'refuel')
+  /** Bez base: cisterna od debelog čelika, oklop se dodaje drugačije (zamenjuje ponašanje). */
+  addArmor() {
+    this.frame(Tanker, 'addArmor', () => {
+      this.own(Tanker, 'addArmor')
     })
   }
 }

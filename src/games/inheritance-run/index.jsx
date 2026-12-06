@@ -6,21 +6,22 @@ import { createRenderer, readTheme } from './render/renderer.js'
 import { CODE_COLORS } from './render/syntax.js'
 import { attachInput } from './run/input.js'
 import { createRunController } from './run/runController.js'
-import { buildMultiplier, clearPoints, createLedger, dodgePoints, inheritPoints, pickupPoints, smashPoints } from './scoring/score.js'
+import { createLedger, dodgePoints, inheritPoints, speedFactor } from './scoring/score.js'
 import { pickupColor } from './render/finalArt.js'
 import CodePanel from './ui/CodePanel.jsx'
 import { describeChange } from './vehicles/codegen.js'
 import { csName } from './vehicles/methods.js'
 import { ROOT, createVehicle } from './vehicles/registry.js'
 
-const FINISH_DELAY = 1100 // ms: kratak prikaz ishoda staze pre ekrana sa rezultatom
+const FINISH_DELAY = 1100 // ms: kratak prikaz uništenog vozila pre ekrana sa rezultatom
 
 /*
  * Inheritance Run (Rider): vozilo samo juri napred, a igrač skretanjem bira trake.
  * Prvo do 3 reda kapija: odluke u C# kodu koje grade klasu vozila (nasleđivanje, a
- * slobodne trake su pozivi metoda). Zatim staza sa zidovima kocki (C# izuzeci) koji
- * imaju rupe: izbegavanje gradi combo, udarac odnosi HP (iz Durability-ja), a pickup-ovi
- * u rupama leče ili daju štit. Cilj na kraju staze.
+ * slobodne trake su pozivi metoda; statistike su Speed i Armor). Zatim beskonačna staza
+ * sa zidovima kocki (C# izuzeci) koji imaju rupe, do isteka vremena ili HP-a: izbegavanje
+ * gradi combo i nosi poene po brzini, udarac odnosi HP (Armor), a power-upovi u rupama
+ * leče, štite, duplaju poene ili usporavaju vožnju.
  *
  * Prava hijerarhija klasa (vehicles/) i code panel sa C# prikazom klase, okvirima
  * poziva i statistikama.
@@ -41,12 +42,12 @@ export default function InheritanceRun({ session, product }) {
     const renderer = createRenderer(canvasRef.current, readTheme(boxRef.current, product), {
       reducedMotion,
       lite: graphics.quality === 'lite',
+      refSpeed: CONFIG.scoring.dodge.refSpeed, // HUD prikazuje množilac poena od brzine
     })
     // Prekidač "Efekti" (u dijalogu pauze) važi odmah, bez nove partije.
     const unsubscribe = useGraphicsStore.subscribe((state) => renderer.setLite(state.quality === 'lite'))
     const S = CONFIG.scoring
     const ledger = createLedger()
-    let multiplier = 1 // build množilac staze, po nivou klase
     let frame
     let last = performance.now()
     let finishTimer
@@ -83,10 +84,7 @@ export default function InheritanceRun({ session, product }) {
             sfx.play('gate')
             break
           case 'evolve': {
-            multiplier = buildMultiplier(event.tier, S)
-            // Build množilac (dublja klasa) množi sve poene staze.
-            award('inherit', inheritPoints(event.tier, S), `class ${event.to} : ${event.from} · staza x${multiplier}`)
-            ledger.setMultiplier(multiplier)
+            award('inherit', inheritPoints(event.tier, S), `class ${event.to} : ${event.from}`)
             renderer.evolve(run.view())
             sfx.play('evolve', { tier: event.tier })
             refreshPanel()
@@ -102,18 +100,16 @@ export default function InheritanceRun({ session, product }) {
             refreshPanel({ code: gate.code, frames })
             break
           }
-          case 'course': {
-            // HP staze je virtual svojstvo Durability (override-i klasa ga menjaju), code panel pokazuje čitanje.
+          case 'course':
             announce('RUN', `izbegavaj izuzetke · HP ${event.hp}`)
             fx('edge')
             sfx.play('course')
             setCombo(0, { multiplier: 1, progress: 0 })
-            refreshPanel({ code: 'vehicle.Durability', frames: event.frames })
             break
-          }
           case 'dodge': {
-            const points = dodgePoints(event.multiplier, multiplier, S)
-            award('dodge', points, `clean ×${event.streak}`, overCar(0.35))
+            const points = dodgePoints(event, S)
+            const sub = [`clean ×${event.streak}`, `speed x${speedFactor(event.speed, S)}`, event.double && '2x'].filter(Boolean)
+            award('dodge', points, sub.join(' · '), overCar(0.35))
             const steps = CONFIG.final.course.streakStep
             setCombo(event.streak, {
               multiplier: event.multiplier,
@@ -126,9 +122,9 @@ export default function InheritanceRun({ session, product }) {
           }
           case 'pickup': {
             const { pickup } = event
-            award('final', pickupPoints(multiplier, S), `${pickup.code} · ${pickup.hint}`, overCar(0.35))
+            popup(pickup.code, 'accent', { at: overCar(0.35), variant: 'terminal', sub: pickup.hint })
             renderer.pickup(run.view(), pickupColor(pickup))
-            sfx.play(pickup.id === 'shield' ? 'shield' : 'pickup')
+            sfx.play(pickup.id === 'shield' ? 'shield' : pickup.id === 'heal' ? 'pickup' : 'powerup')
             break
           }
           case 'blocked':
@@ -144,8 +140,7 @@ export default function InheritanceRun({ session, product }) {
             smashed++
             // Oznaka na visini vozila, a ne iznad njega: iznad je sledeći zid, koji se baš tada bira.
             const name = event.obstacle.type.id.replace(/Exception$/, '')
-            award('final', smashPoints(multiplier, S), `throw ${name} · −${event.damage} HP`, overCar(0.35))
-            if (event.lost >= 3) popup(`Niz od ${event.lost} prekinut`, 'danger', { variant: 'terminal' })
+            popup(`throw ${name}`, 'danger', { at: overCar(0.35), variant: 'terminal', sub: `−${event.damage} HP` })
             setCombo(0, { multiplier: 1, progress: 0 })
             renderer.smash(run.view(), event.obstacle)
             fx('shake', { tone: 'danger', strength: 3 + event.damage })
@@ -157,11 +152,6 @@ export default function InheritanceRun({ session, product }) {
             renderer.wreck(run.view())
             sfx.play('explode', { big: true })
             break
-          case 'course-clear': {
-            award('final', clearPoints(event.hp, multiplier, S), `HP ${event.hp}/${event.maxHp} · x${multiplier}`)
-            renderer.clear(run.view())
-            break
-          }
           case 'done':
             finishTimer = setTimeout(() => end(event.reason, summary()), FINISH_DELAY)
             break

@@ -71,12 +71,7 @@ export class Chopper extends Motorcycle {
     this.modify(config.vehicles.Chopper.stats)
   }
 
-  /** Težak ram i široke gume: izdrži više od običnog motora. */
-  get durability() {
-    return super.durability * this.config.vehicles.Chopper.durability
-  }
-
-  /** Debeli ram nosi više oklopa (i težine). */
+  /** Debeli ram nosi više oklopa. */
   addArmor() {
     this.frame(Chopper, 'addArmor', () => {
       super.addArmor()

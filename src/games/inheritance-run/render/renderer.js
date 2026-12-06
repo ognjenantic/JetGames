@@ -79,7 +79,7 @@ export function readTheme(element, product) {
  * @param lite          "Efekti: Lagani" (features/graphics): bez sjaja (shadowBlur), koda na
  *                      nebu, linija brzine i bljeskova, upola manje iskri; menja se sa setLite()
  */
-export function createRenderer(canvas, theme, { reducedMotion = false, lite: liteAtStart = false } = {}) {
+export function createRenderer(canvas, theme, { reducedMotion = false, lite: liteAtStart = false, refSpeed = 20 } = {}) {
   const ctx = canvas.getContext('2d')
   let lite = liteAtStart
 
@@ -364,31 +364,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     ctx.restore()
   }
 
-  /** Ciljna linija (kraj staze sa preprekama) na udaljenosti z od vozila. */
-  function drawFinish(z) {
-    if (z > FAR || z < -CAM_BACK + NEAR) return
-    const depth = depthOf(z)
-    const s = f / depth
-    const y = syOf(0, depth)
-    const x0 = sxOf(-ROAD_HALF, depth)
-    const x1 = sxOf(ROAD_HALF, depth)
-    const cell = Math.max(2, 0.18 * s)
-    ctx.save()
-    ctx.globalAlpha = clamp01((FAR - z) / 30)
-    // Šahovska traka cilja.
-    for (let row = 0; row < 2; row++) {
-      for (let i = 0, x = x0; x < x1; i++, x += cell) {
-        ctx.fillStyle = (i + row) % 2 === 0 ? alpha(theme.fg, 0.85) : alpha(theme.ink, 0.85)
-        ctx.fillRect(x, y - cell * (row + 1) * 0.35, Math.min(cell, x1 - x), cell * 0.35)
-      }
-    }
-    ctx.shadowColor = theme.accent
-    ctx.shadowBlur = 16
-    drawText(ctx, 'FINISH', (x0 + x1) / 2, y - cell * 1.2, 0.36 * s, { weight: 700, baseline: 'bottom', color: theme.accent })
-    ctx.restore()
-  }
-
-  /** Redovi kapija, cilj, kocke, krhotine i vozilo, od najdaljeg ka najbližem (bliže prekriva dalje). */
+  /** Redovi kapija, kocke, power-upovi, krhotine i vozilo, od najdaljeg ka najbližem (bliže prekriva dalje). */
   function drawTrack(view) {
     const items = []
     for (const row of view.rows) {
@@ -398,7 +374,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
     }
     const final = view.final
     if (final) {
-      items.push({ z: final.end - view.distance, draw: () => drawFinish(final.end - view.distance) })
       // Kocka u koju će vozilo udariti ako ne skrene: prvi sledeći zid, traka u koju vozilo ide.
       const next = final.obstacles.find((o) => !o.resolved && o.z - view.distance > -FRONT)
       for (const obstacle of final.obstacles) {
@@ -806,15 +781,6 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       if (!reducedMotion) shake = Math.max(shake, 18)
     },
 
-    /** Kraj staze sa preprekama: iskre u bojama logotipa. */
-    clear(view) {
-      const { x, y, s } = carPoint(view)
-      rings.push({ x, y, w: 1 * s, h: 0.6 * s, age: 0, life: 0.7, spread: 3, color: theme.accent })
-      burst(x, y, [theme.from, theme.via, theme.to, '#ffffff'], 50)
-      flashColor = theme.accent
-      flash = reducedMotion ? 0 : 1
-    },
-
     draw(view, dt) {
       if (width <= 0 || height <= 0) return
       camX = reducedMotion ? view.x * 0.55 : camX + (view.x * 0.55 - camX) * Math.min(1, dt * 6)
@@ -835,7 +801,7 @@ export function createRenderer(canvas, theme, { reducedMotion = false, lite: lit
       drawTrack(view)
       drawEffects(dt)
       if (phone) drawPreview(view)
-      drawFinalHud(ctx, view, theme, width)
+      drawFinalHud(ctx, view, theme, width, refSpeed)
     },
   }
 }

@@ -17,7 +17,7 @@ export default function Summary({ summary }) {
           { label: 'Nivo klase', value: s.tier ?? 0, unit: '/3', tone: 'accent' },
           { label: 'Metode', value: calls.length },
           { label: 'Kapije', value: choices.length },
-          { label: 'Pređeno', value: s.distance ?? 0, unit: ' m' },
+          { label: 'Speed / Armor', value: `${s.stats?.speed ?? 0} / ${s.stats?.armor ?? 0}` },
         ]}
       />
       <Breakdown score={s.score} />
@@ -51,9 +51,9 @@ export default function Summary({ summary }) {
   )
 }
 
-const PICKUP_CODE = { heal: 'GC.Collect()', shield: 'try { }' }
+const PICKUP_CODE = { heal: 'GC.Collect()', shield: 'try { }', double: 'Parallel.For()', slow: 'Thread.Sleep()' }
 
-/** Ishod staze sa preprekama: čisti prolazi, udarci po izuzetku i pickup-ovi. */
+/** Ishod beskonačne staze: pređen put, čisti prolazi, udarci po izuzetku i power-upovi. */
 function FinalPhase({ final }) {
   if (!final) {
     return (
@@ -65,13 +65,13 @@ function FinalPhase({ final }) {
   const damage = Object.entries(final.damageBy ?? {})
   const pickups = Object.entries(final.pickups ?? {})
   return (
-    <Section title="Staza" aside={final.cleared ? 'cilj' : final.wrecked ? 'uništeno' : `${final.progress}%`}>
+    <Section title="Staza" aside={final.wrecked ? 'uništeno' : `HP ${final.hp}/${final.maxHp}`}>
       <StatGrid
         stats={[
-          { label: 'Čisti prolazi', value: final.dodged ?? 0, unit: `/${final.walls ?? 0}`, tone: 'accent' },
+          { label: 'Pređeno', value: final.meters ?? 0, unit: ' m', tone: 'accent' },
+          { label: 'Čisti prolazi', value: final.dodged ?? 0, unit: `/${final.walls ?? 0}` },
           { label: 'Najduži niz', value: final.maxStreak ?? 0 },
-          { label: 'HP', value: final.hp, unit: `/${final.maxHp}` },
-          { label: 'Staza', value: final.progress, unit: '%' },
+          { label: 'Najveća brzina', value: final.maxSpeed ?? 0 },
         ]}
       />
       {(damage.length > 0 || pickups.length > 0) && (
@@ -99,13 +99,12 @@ function FinalPhase({ final }) {
 function Breakdown({ score }) {
   if (!score) return null
   return (
-    <Section title="Obračun" aside={`build x${score.multiplier}`}>
+    <Section title="Obračun">
       <div className="flex flex-col font-mono text-sm">
         {score.rows.map((row) => (
           <div key={row.id} className={`flex items-baseline gap-3 leading-7 ${row.count ? '' : 'text-fg-unused'}`}>
             <span className={row.count ? 'text-fg-muted' : ''}>{row.label}</span>
             {row.count > 0 && <span className="text-fg-unused">×{row.count}</span>}
-            {(row.id === 'final' || row.id === 'dodge') && row.count > 0 && <span className="text-fg-unused">(x{score.multiplier})</span>}
             <span className="ml-auto tabular-nums" style={row.count ? { color: CODE_COLORS.number } : undefined}>
               {row.points}
             </span>

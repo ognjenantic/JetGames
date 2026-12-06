@@ -91,16 +91,11 @@ export class Van extends Car {
     this.modify(config.vehicles.Van.stats)
   }
 
-  /** Kutija na točkovima: prima udarce celim bokom. */
-  get durability() {
-    return super.durability * this.config.vehicles.Van.durability
-  }
-
-  /** Veliki rezervoar: sipa duplo. */
-  refuel() {
-    this.frame(Van, 'refuel', () => {
-      super.refuel()
-      this.own(Van, 'refuel')
+  /** Kutija na točkovima: oklop se kači na ceo bok. */
+  addArmor() {
+    this.frame(Van, 'addArmor', () => {
+      super.addArmor()
+      this.own(Van, 'addArmor')
     })
   }
 }
