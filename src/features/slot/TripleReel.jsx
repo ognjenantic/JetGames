@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { music } from '../../audio/music.js'
 import { sfx } from '../../audio/sfx.js'
+import { PRODUCTS } from '../../data/products.js'
 import Burst from '../../ui/Burst.jsx'
 import Button from '../../ui/Button.jsx'
 import IconButton from '../../ui/IconButton.jsx'
 import { CloseIcon } from '../../ui/icons.jsx'
 import ProductLogo from '../../ui/ProductLogo.jsx'
 import ProductTheme from '../../ui/ProductTheme.jsx'
+import { BETS, useWalletStore } from '../wallet/store.js'
 import {
   MOTION,
+  PAYOUT,
   REDUCED_MOTION,
   REELS,
   anticipationTime,
   makeStrips,
+  payoutFor,
   planStop,
   randomBounce,
   randomStopAt,
@@ -24,10 +28,12 @@ import {
 
 /*
  * Slot aparat sa tri bubnja (otvara se sa tri brza pritiska na Space/SPIN u SlotReel-u).
- * Igra kreće tek kada se na liniji dobitka poklope tri ista proizvoda: tada onLand(product)
- * prebaci temu, a posle proslave onResult(product) vodi na banner. X ili Esc vraća običan bubanj.
+ * Ne vodi u mini igru: svaki spin skida ulog sa salda (features/wallet), a tri ista proizvoda
+ * na liniji dobitka donose ulog × množilac tog proizvoda (PAYOUT, tabela isplata na aparatu).
+ * Na dobitku onLand(product) prebaci temu, a posle proslave aparat je spreman za sledeći spin.
+ * Ulog se menja dugmadima − / + ili sa ← / →. X ili Esc vraća običan bubanj.
  *
- * Stanja: booting -> idle -> spinning (-> anticipation) -> win | idle.
+ * Stanja: booting -> idle -> spinning (-> anticipation) -> win -> idle | idle.
  * Ishod se bira unapred (rollSpin), a jedna requestAnimationFrame petlja ga "odigra".
  */
 
@@ -40,12 +46,17 @@ const SIZES = { lg: { icon: 84, gap: 18 }, sm: { icon: 60, gap: 14 } }
 const SMALL_QUERY = '(max-width: 639px), (max-height: 720px)'
 
 const MESSAGES = {
-  ready: 'Tri ista = start',
+  ready: 'Tri ista = dobitak',
   spinning: 'Srećno!',
   anticipation: '2 od 3…',
   near: 'Za dlaku!',
   lost: 'Bez linije',
+  lowBet: 'Smanji ulog',
+  broke: 'Odigraj igru',
 }
+
+// Tabela isplata: najveći dobitak prvi.
+const PAYTABLE = [...PRODUCTS].sort((a, b) => (PAYOUT[b.id] ?? 0) - (PAYOUT[a.id] ?? 0))
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
@@ -81,8 +92,12 @@ const BULB_CLASS = {
   win: 'slot-bulbs-win',
 }
 
-export default function TripleReel({ previousId, onLand, onResult, onClose }) {
+export default function TripleReel({ previousId, onLand, onClose }) {
   const { icon, gap } = useSize()
+  const balance = useWalletStore((s) => s.balance)
+  const bet = useWalletStore((s) => s.bet)
+  const [delta, setDelta] = useState(null) // { value, id }: −ulog / +dobitak iznad salda
+  const [winner, setWinner] = useState(null) // id proizvoda poslednjeg dobitka (tabela isplata)
   const step = icon + gap
   const reelWidth = icon + 30
   const windowHeight = Math.round(step * 2.6)
@@ -103,11 +118,13 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
   const frameRef = useRef(0)
   const timersRef = useRef([])
   const cabinetRef = useRef(null)
-  const propsRef = useRef({ previousId, onLand, onResult, onClose })
+  const propsRef = useRef({ previousId, onLand, onClose })
 
   useEffect(() => {
-    propsRef.current = { previousId, onLand, onResult, onClose }
-  }, [previousId, onLand, onResult, onClose])
+    propsRef.current = { previousId, onLand, onClose }
+  }, [previousId, onLand, onClose])
+
+  const showDelta = useCallback((value) => setDelta((d) => ({ value, id: (d?.id ?? 0) + 1 })), [])
 
   const go = useCallback((next) => {
     phaseRef.current = next
@@ -141,9 +158,14 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
     setOutcome(result)
     missesRef.current = result.win ? 0 : missesRef.current + 1
     if (result.win) {
+      // Dobitak ide na saldo odmah, a aparat je posle proslave spreman za sledeći spin.
       const product = result.symbols[0]
+      const payout = payoutFor(product, run.bet)
+      useWalletStore.getState().deposit(payout)
+      showDelta(payout)
+      setWinner(product.id)
       go('win')
-      setMessage(`Jackpot · ${product.name}`)
+      setMessage(`+${payout} · ${product.name}`)
       sfx.play('jackpot')
       sfx.play('coins', { count: 16 })
       later(() => sfx.play('coins', { count: 12 }), 450)
@@ -152,17 +174,35 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
         420,
       )
       propsRef.current.onLand?.(product)
-      later(() => propsRef.current.onResult(product), motion.win)
+      later(() => {
+        go('idle')
+        music.setIntensity(1)
+      }, motion.win)
       return
     }
     go('idle')
     setMessage(run.anticipation ? MESSAGES.near : MESSAGES.lost)
     if (run.anticipation) sfx.play('nearMiss')
     music.setIntensity(1)
-  }, [go, jolt, later])
+  }, [go, jolt, later, showDelta])
 
   const spin = useCallback(() => {
     if (phaseRef.current !== 'idle') return
+    // Spin košta ulog; bez dovoljno poena aparat se samo strese.
+    const wallet = useWalletStore.getState()
+    const stake = wallet.bet
+    if (!wallet.spend(stake)) {
+      setMessage(wallet.balance >= BETS[0] ? MESSAGES.lowBet : MESSAGES.broke)
+      sfx.play('error')
+      jolt(
+        [-5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+        260,
+      )
+      return
+    }
+    showDelta(-stake)
+    setWinner(null)
+
     const reduced = prefersReducedMotion()
     const motion = reduced ? REDUCED_MOTION : MOTION
     const result = rollSpin(strips, propsRef.current.previousId, missesRef.current)
@@ -170,7 +210,17 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
     // Kada su prva dva ista, treći bubanj čeka da drugi stane, pa se vrti još duže.
     if (result.anticipation) stopAt[REELS - 1] = Infinity
 
-    runRef.current = { start: null, last: null, outcome: result, motion, reduced, slammed: false, anticipation: false, tick: null }
+    runRef.current = {
+      start: null,
+      last: null,
+      outcome: result,
+      motion,
+      reduced,
+      bet: stake,
+      slammed: false,
+      anticipation: false,
+      tick: null,
+    }
     reelsRef.current = reelsRef.current.map((reel, i) => ({
       offset: reel.offset,
       base: reel.offset,
@@ -312,7 +362,7 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
     }
 
     frameRef.current = requestAnimationFrame(frame)
-  }, [strips, go, jolt, finish, step])
+  }, [strips, go, jolt, finish, step, showDelta])
 
   /**
    * Turbo (pritisak tokom okretanja): bubnjevi se zaključavaju s leva na desno, jedan za drugim
@@ -351,6 +401,18 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
     else if (phaseRef.current === 'spinning' || phaseRef.current === 'anticipation') slam()
   }, [spin, slam])
 
+  /**
+   * Ulog se menja samo dok aparat miruje. Promena vraća brojač promašaja na nulu, da se šansa
+   * za liniju (raste sa promašajima) ne bi skupljala malim ulogom pa naplatila velikim.
+   */
+  const changeBet = useCallback((direction) => {
+    if (phaseRef.current !== 'idle' && phaseRef.current !== 'booting') return
+    const before = useWalletStore.getState().bet
+    if (useWalletStore.getState().stepBet(direction) === before) return
+    missesRef.current = 0
+    sfx.play('tab')
+  }, [])
+
   const close = useCallback(() => {
     if (phaseRef.current === 'win') return
     cancelAnimationFrame(frameRef.current)
@@ -364,17 +426,23 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
         close()
         return
       }
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+        event.preventDefault()
+        changeBet(event.code === 'ArrowLeft' ? -1 : 1)
+        return
+      }
       if (event.code !== 'Space') return
       event.preventDefault()
       if (!event.repeat) press()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [press, close])
+  }, [press, close, changeBet])
 
   const hot = phase === 'anticipation'
   const won = phase === 'win'
   const busy = phase === 'spinning' || hot
+  const betLocked = phase !== 'idle' && phase !== 'booting'
   const matched = outcome?.anticipation ? outcome.symbols[0] : null
   const noFocus = (event) => event.preventDefault()
 
@@ -430,6 +498,24 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
                 </span>
               </div>
 
+              {/* Tabela isplata: tri ista = ulog × množilac. */}
+              <ul aria-label="Isplate za tri ista" className="mt-1 flex justify-center gap-0.5 sm:gap-1.5">
+                {PAYTABLE.map((product) => {
+                  const hit = won && winner === product.id
+                  return (
+                    <li
+                      key={product.id}
+                      title={`${product.name}: ulog × ${PAYOUT[product.id]}`}
+                      className={`flex flex-col items-center gap-0.5 rounded-md px-1 py-1 font-mono text-[10px] leading-none tabular-nums sm:text-[11px] ${
+                        hit ? 'slot-pay-hit bg-white/10 text-accent' : 'text-fg-muted'
+                      }`}
+                    >
+                      <ProductLogo product={product} size={icon < 70 ? 18 : 22} />×{PAYOUT[product.id]}
+                    </li>
+                  )
+                })}
+              </ul>
+
               {/* Bubnjevi sa linijom dobitka. */}
               <div className="relative mt-2 flex gap-2.5 sm:gap-3.5">
                 <span className="slot-payline-marker slot-payline-marker-left" />
@@ -454,8 +540,54 @@ export default function TripleReel({ previousId, onLand, onResult, onClose }) {
                 {won && <Coins />}
               </div>
 
+              {/* Ulog (− / +, ← / →) i saldo poena. */}
+              <div className="mt-4 flex flex-wrap items-stretch justify-between gap-2 font-mono text-[11px] sm:text-xs">
+                <div className="flex items-center rounded-lg border border-line-strong bg-ink pl-2.5">
+                  <span className="text-fg-unused">ULOG</span>
+                  <IconButton
+                    label="Manji ulog (←)"
+                    sound={null}
+                    className="ml-1 text-base disabled:pointer-events-none disabled:opacity-35"
+                    disabled={betLocked || bet <= BETS[0]}
+                    onMouseDown={noFocus}
+                    onClick={() => changeBet(-1)}
+                  >
+                    −
+                  </IconButton>
+                  <span className="slot-led min-w-[4.5ch] text-center tabular-nums">{bet}</span>
+                  <IconButton
+                    label="Veći ulog (→)"
+                    sound={null}
+                    className="text-base disabled:pointer-events-none disabled:opacity-35"
+                    disabled={betLocked || bet >= BETS[BETS.length - 1]}
+                    onMouseDown={noFocus}
+                    onClick={() => changeBet(1)}
+                  >
+                    +
+                  </IconButton>
+                </div>
+                <div className="relative flex items-center gap-2 rounded-lg border border-line-strong bg-ink px-3">
+                  <span className="text-fg-unused">SALDO</span>
+                  <span
+                    key={balance}
+                    className={`slot-led slot-led-text tabular-nums ${balance < bet ? 'slot-led-low' : ''}`}
+                  >
+                    {balance}
+                  </span>
+                  {delta && (
+                    <span
+                      key={delta.id}
+                      aria-hidden="true"
+                      className={`slot-delta ${delta.value > 0 ? 'text-accent' : 'text-fg-muted'}`}
+                    >
+                      {delta.value > 0 ? `+${delta.value}` : `−${-delta.value}`}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* LED displej. */}
-              <div className="mt-4 flex items-center justify-between gap-4 rounded-lg border border-line-strong bg-ink px-3 py-2 font-mono text-[11px] sm:text-xs">
+              <div className="mt-2 flex items-center justify-between gap-4 rounded-lg border border-line-strong bg-ink px-3 py-2 font-mono text-[11px] sm:text-xs">
                 <span className="text-fg-unused">
                   SPIN <span className="slot-led">{String(spins).padStart(3, '0')}</span>
                 </span>

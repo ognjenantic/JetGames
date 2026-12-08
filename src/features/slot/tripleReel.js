@@ -9,9 +9,27 @@ import { PRODUCTS } from '../../data/products.js'
  *
  * Šansa za tri ista počinje kao kod tri nezavisna izvlačenja (~1/36) i raste sa svakim
  * promašajem zaredom (`winChance`), pa linija najkasnije posle 16 promašaja sigurno pada.
+ *
+ * Svaki spin košta ulog (saldo, features/wallet), a tri ista donose ulog × PAYOUT[proizvod].
+ * U proseku linija pada na ~7,8 spinova, a prosečan množilac je ~7,4, pa aparat pri stalnom
+ * ulogu vraća ~95% uloženog. Promena uloga vraća brojač promašaja na nulu (TripleReel), da se
+ * šansa ne bi "punila" malim ulogom pa naplatila velikim.
  */
 
 export const REELS = 3
+
+/** Množilac uloga za tri ista, po proizvodu (tabela isplata ide redom kao PRODUCTS). */
+export const PAYOUT = {
+  webstorm: 4,
+  pycharm: 5,
+  datagrip: 6,
+  'intellij-idea': 7,
+  clion: 8,
+  rider: 10,
+  air: 12,
+}
+
+export const payoutFor = (product, bet) => bet * (PAYOUT[product.id] ?? 0)
 
 const mod = (value, n) => ((value % n) + n) % n
 const rand = (min, max) => min + Math.random() * (max - min)
@@ -107,7 +125,7 @@ export const MOTION = {
   anticipationDecel: 1400,
   slamAnticipation: 350, // turbo: napetost na trećem bubnju je kraća, ali postoji
   slamAnticipationDecel: 600,
-  win: 2400, // proslava pre prelaska na banner
+  win: 2400, // proslava dobitka pre sledećeg spina
 }
 
 export const REDUCED_MOTION = {

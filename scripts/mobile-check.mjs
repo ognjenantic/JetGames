@@ -1,5 +1,5 @@
 /*
- * Provera na telefonu: snimci menija, bannera, svake igre, rezultata, leaderboarda i QR ekrana u tri veličine
+ * Provera na telefonu: snimci menija, slot aparata sa tri bubnja, bannera, svake igre, rezultata, leaderboarda i QR ekrana u tri veličine
  * telefona (uspravno, položeno, mali ekran), sa emulacijom dodira. Bez dodatnih paketa: pokreće
  * lokalni Chrome u headless režimu i upravlja njime preko DevTools protokola.
  *
@@ -71,6 +71,23 @@ async function main() {
       await sleep(500)
       await shot('picker')
       await page.eval(`document.querySelector('[aria-label="Izaberi igru"]').click()`)
+      await sleep(300)
+      // Slot aparat sa tri bubnja (tri brza pritiska na SPIN, sa razmakom kao prst): aparat, pa jedan
+      // spin za poene sa salda, snimljen čim bubnjevi stanu (sa `?slot=win` u APP_URL to je dobitak).
+      const spinButton = `[...document.querySelectorAll('button')].find((b) => /^(SPIN|STOP)$/.test(b.textContent.trim()))`
+      for (let i = 0; i < 3; i++) {
+        await page.eval(`${spinButton}.click()`)
+        await sleep(120)
+      }
+      await sleep(1500)
+      await shot('machine')
+      await page.eval(`${spinButton}.click()`)
+      await sleep(1000)
+      for (let i = 0; i < 40 && (await page.eval(`${spinButton}.textContent.trim()`)) === 'STOP'; i++) await sleep(150)
+      await sleep(300)
+      await shot('machine-spin')
+      await page.eval(`document.querySelector('[aria-label="Zatvori (Esc)"]')?.click()`)
+      await sleep(300)
       const products = only ? [only] : PRODUCTS
       await page.eval(store(`selectProduct('${products[0]}')`))
       await sleep(900)
@@ -166,8 +183,9 @@ async function connect(url) {
           await sleep(2500)
         },
         async eval(expression) {
-          const result = await call('Runtime.evaluate', { expression, awaitPromise: true })
+          const result = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
           if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description)
+          return result.result?.value
         },
         async screenshot(path) {
           const { data } = await call('Page.captureScreenshot', { format: 'png' })

@@ -1662,6 +1662,53 @@ body {
     combo-pop 0.3s var(--ease-overshoot),
     blink-arcade 0.6s steps(1, end) infinite;
 }
+/* Saldo manji od uloga. */
+.slot-led.slot-led-low {
+  color: var(--color-danger);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--color-danger) 60%, transparent);
+}
+
+/* Promena salda (−ulog / +dobitak) ispliva iznad polja salda i nestane. */
+.slot-delta {
+  position: absolute;
+  right: 10px;
+  bottom: 100%;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 0 8px currentColor;
+  animation: slot-delta 1.1s var(--ease-out-soft) both;
+}
+@keyframes slot-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1);
+  }
+}
+@keyframes slot-delta-fade {
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Dobitni proizvod u tabeli isplata. */
+.slot-pay-hit {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 14px -2px var(--accent);
+  animation: combo-pop 0.4s var(--ease-overshoot);
+}
 
 /* Ručica: ploča, osovina i krak sa kuglom; pri povlačenju se krak "prevrne" nadole i vrati sa oprugom. */
 .slot-lever {
@@ -1778,8 +1825,12 @@ body {
   .slot-icon-pulse,
   .slot-icon-win,
   .slot-lever-pull,
-  .slot-payline {
+  .slot-payline,
+  .slot-pay-hit {
     animation: none !important;
+  }
+  .slot-delta {
+    animation: slot-delta-fade 1.1s linear both;
   }
   .slot-boot .bulb {
     opacity: 0.25;
@@ -1865,4 +1916,11 @@ body {
 }
 .gfx-lite .time-gain {
   text-shadow: none;
+}
+/* Slot aparat: promena salda i dobitni proizvod u tabeli isplata bez sjaja. */
+.gfx-lite .slot-delta {
+  text-shadow: none;
+}
+.gfx-lite .slot-pay-hit {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
 }

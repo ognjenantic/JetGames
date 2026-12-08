@@ -39,7 +39,8 @@ export default function MenuScreen() {
     setLanded((n) => n + 1)
   }
   const onResult = (product) => selectProduct(product.id)
-  // Slot aparat sa tri bubnja (tri brza pritiska na Space/SPIN); X ili Esc vraća običan bubanj.
+  // Slot aparat sa tri bubnja (tri brza pritiska na Space/SPIN): igra se za poene sa salda, ne vodi u igru.
+  // X ili Esc vraća običan bubanj.
   const [machine, setMachine] = useState(false)
 
   return (
@@ -107,7 +108,7 @@ export default function MenuScreen() {
                 </h1>
               )}
               <p className="text-sm text-fg-muted sm:text-base">
-                {machine ? 'Veži tri ista u liniji' : 'Zavrti i otkrij svoj JetBrains proizvod'}
+                {machine ? 'Tri ista u liniji = ulog × množilac' : 'Zavrti i otkrij svoj JetBrains proizvod'}
               </p>
             </header>
             <PressSpace className="hidden short:pointer-fine:flex" />
@@ -118,7 +119,6 @@ export default function MenuScreen() {
               <TripleReel
                 previousId={productId}
                 onLand={onLand}
-                onResult={onResult}
                 onClose={() => setMachine(false)}
               />
             ) : (

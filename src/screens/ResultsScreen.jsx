@@ -3,6 +3,7 @@ import { useAppStore } from '../app/store.js'
 import { sfx } from '../audio/sfx.js'
 import { NICKNAME_MAX, scoreError } from '../features/leaderboard/rules.js'
 import { useLeaderboardStore } from '../features/leaderboard/store.js'
+import { useWalletStore } from '../features/wallet/store.js'
 import Button from '../ui/Button.jsx'
 import { TOUCH_QUERY, useMediaQuery } from '../ui/useMediaQuery.js'
 import { HomeIcon } from '../ui/icons.jsx'
@@ -129,6 +130,7 @@ function SaveScore({ gameId, score, onSaved }) {
 export default function ResultsScreen({ product, result }) {
   const goToMenu = useAppStore((s) => s.goToMenu)
   const openLeaderboard = useAppStore((s) => s.openLeaderboard)
+  const balance = useWalletStore((s) => s.balance)
 
   const gameId = result.gameId ?? product.gameId
   const canSubmit = result.score > 0 && scoreError(gameId, result.score) === null
@@ -161,6 +163,12 @@ export default function ResultsScreen({ product, result }) {
             >
               <span className="glow-fill">{score}</span>
             </p>
+            {/* Skor partije je već dodat na saldo za slot aparat (finishGame). */}
+            {result.score > 0 && (
+              <p className="font-mono text-xs text-fg-muted">
+                +{result.score} na saldo slota · <span className="text-fg tabular-nums">{balance}</span>
+              </p>
+            )}
           </div>
 
           {canSubmit && <SaveScore gameId={gameId} score={result.score} onSaved={() => homeRef.current?.focus()} />}
